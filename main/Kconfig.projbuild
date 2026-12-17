@@ -1,0 +1,74 @@
+menu "JoyConESP"
+
+    choice JC_DEFAULT_TYPE
+        prompt "Default controller type"
+        default JC_TYPE_PRO
+        help
+            Controller emulated on first boot. Can be changed at runtime
+            with the console command "type pro|left|right" (stored in NVS).
+
+        config JC_TYPE_PRO
+            bool "Pro Controller"
+        config JC_TYPE_LEFT
+            bool "Joy-Con (L)"
+        config JC_TYPE_RIGHT
+            bool "Joy-Con (R)"
+    endchoice
+
+    config JC_REPORT_INTERVAL_MS
+        int "Input report interval (ms)"
+        range 8 100
+        default 15
+        help
+            Interval of the 0x30/0x31 full input reports once the console has
+            selected a report mode. Real controllers use about 15 ms.
+
+    config JC_HANDSHAKE_DELAY_MS
+        int "Delay before the first 0x3F report after connecting (ms)"
+        range 0 5000
+        default 1000
+
+    config JC_RECONNECT_INTERVAL_MS
+        int "Reconnect attempt interval (ms)"
+        range 1000 60000
+        default 5000
+        help
+            While a console is paired but not connected, the controller pages
+            it this often (the console has to be awake).
+
+    config JC_UNIQUE_MAC_PER_TYPE
+        bool "Use a different Bluetooth address per controller type"
+        default y
+        help
+            The Switch remembers the controller type for each address.
+            Deriving the address from the type avoids confusing it when the
+            emulated type changes.
+
+    config JC_CUSTOM_COLORS
+        bool "Custom controller colors"
+        default n
+        help
+            Overrides the colors stored in the emulated SPI flash, which the
+            Switch shows in its Controllers menu.
+
+    config JC_COLOR_BODY
+        hex "Body color (0xRRGGBB)"
+        depends on JC_CUSTOM_COLORS
+        default 0x323232
+
+    config JC_COLOR_BUTTONS
+        hex "Button color (0xRRGGBB)"
+        depends on JC_CUSTOM_COLORS
+        default 0xFFFFFF
+
+    config JC_COLOR_LEFT_GRIP
+        hex "Left grip color (Pro Controller, 0xRRGGBB)"
+        depends on JC_CUSTOM_COLORS
+        default 0x323232
+
+    config JC_COLOR_RIGHT_GRIP
+        hex "Right grip color (Pro Controller, 0xRRGGBB)"
+        depends on JC_CUSTOM_COLORS
+        default 0x323232
+
+endmenu

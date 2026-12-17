@@ -1,0 +1,43 @@
+/* bt_hid.h - Bluetooth Classic HID device transport (ESP-IDF Bluedroid). */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "joycon.h"
+
+typedef enum {
+    BT_HID_STATE_STARTING,
+    BT_HID_STATE_PAIRING,       /* discoverable, waiting for a console */
+    BT_HID_STATE_RECONNECTING,  /* paging the last console */
+    BT_HID_STATE_CONNECTED,
+} bt_hid_state_t;
+
+/* All callbacks run in the Bluedroid task: copy what you need and return. */
+typedef struct {
+    void (*connected)(void);
+    void (*disconnected)(void);
+    /* Output report from the console. `data` excludes the report id and is
+     * only valid during the call. */
+    void (*output)(uint8_t report_id, const uint8_t *data, uint16_t len);
+    void (*state_changed)(bt_hid_state_t state); /* optional */
+} bt_hid_callbacks_t;
+
+/* Brings up the controller + Bluedroid and registers the HID device.
+ * Must be called once, before anything else in this module. */
+void bt_hid_init(jc_type_t type, const bt_hid_callbacks_t *cb);
+
+/* Bluetooth address used by the device (big endian, as printed).
+ * Valid after bt_hid_init(). */
+void bt_hid_get_address(uint8_t mac[6]);
+
+/* Sends an input report on the interrupt channel. Periodic reports are
+ * dropped (returns false) while the link is congested; subcommand
+ * replies (0x21) are always queued. */
+bool bt_hid_send(uint8_t report_id, const uint8_t *data, uint16_t len);
+
+/* Forgets the paired console and becomes discoverable, so the controller
+ * can be paired from "Controllers > Change Grip/Order". */
+void bt_hid_start_pairing(void);
+
+bt_hid_state_t bt_hid_get_state(void);
