@@ -143,4 +143,4 @@ This plays the console's side of the protocol: the handshake, SPI reads, report 
 
 - Tested on a Switch as a Pro Controller with ESP-IDF v5.5.7: pairing, all buttons and both sticks. If the console drops the connection, try changing `JC_REPORT_INTERVAL_MS` and `JC_HANDSHAKE_DELAY_MS`, and look at the `bt_hid` log output.
 - IR camera emulation (Joy-Con R) is not implemented. The MCU answers NFC requests only.
-- Waking a sleeping Switch from the controller is not supported.
+- **Waking a sleeping Switch doesn't work, and can't be fixed in firmware.** A fully asleep Switch doesn't answer the ESP32's connection attempts at all (Bluetooth "page timeout"), even when each attempt waits 20 s. For a few seconds while it's going to sleep it still answers, and a connection then wakes it straight back up. To avoid that, the board waits 30 s before reconnecting after the Switch closes the link itself. Press any button to reconnect sooner. Wake the Switch with its power button, and the board reconnects within a few seconds.

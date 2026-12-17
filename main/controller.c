@@ -204,6 +204,17 @@ static void controller_task(void *arg)
     uint8_t last_mode = 0;
     for (;;) {
         uint32_t wait = jc_poll(&s_ctx, now_ms());
+        if (!s_ctx.connected) {
+            /* look at the buttons often enough to reconnect on a press */
+            if (wait > 100) {
+                wait = 100;
+            }
+            jc_input_t in;
+            input_get(&in);
+            if (in.buttons) {
+                bt_hid_button_pressed();
+            }
+        }
         if (xQueueReceive(s_queue, &m, pdMS_TO_TICKS(wait)) == pdTRUE) {
             handle(&m);
         }

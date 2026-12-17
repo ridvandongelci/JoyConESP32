@@ -45,7 +45,21 @@ static const char *TAG = "bt_hid";
 #define MAX_IN_FLIGHT 6
 #define MAX_IN_FLIGHT_NFC 2
 #define STALL_RESET_US (500 * 1000)
-#define CONNECT_TIMEOUT_US (10 * 1000 * 1000)
+/* How long one reconnect page waits for the console to answer, in 0.625 ms
+ * slots. The default (0x2000, 5.12 s) is about how long an awake Switch takes
+ * to answer, so attempts often ran out just before it did. */
+#define PAGE_TIMEOUT_SLOTS 0x8000 /* 20.48 s */
+#define CONNECT_TIMEOUT_US (30 * 1000 * 1000)
+/* Bluedroid reopens the HID channels by itself if a report is sent just after
+ * the console closed them. When the console is going to sleep that wakes it
+ * again, so a reopen this soon after a drop is closed straight away. */
+#define AUTO_REOPEN_WINDOW_US (1500 * 1000)
+/* When the console itself closes the link (it is going to sleep), wait this
+ * long before paging it again: for a few seconds after going to sleep it
+ * still answers, and a new connection wakes it back up. Once it is fully
+ * asleep it does not answer at all, so paging is harmless. A button press
+ * ends the wait early, like pressing a button on a real controller. */
+#define SLEEP_HOLDOFF_US (30 * 1000 * 1000)
 /* Reports failing back to back (~1 s at the 15 ms cadence) mean the HID
  * channels died without Bluedroid reporting a disconnect. */
 #define FAIL_STREAK_LIMIT 60
@@ -65,6 +79,9 @@ static volatile int64_t s_last_confirm_us;
 static bt_hid_stats_t s_stats;
 static volatile uint32_t s_fail_streak;
 static int64_t s_recover_since_us;
+static int64_t s_link_down_us;
+static volatile bool s_acl_up;
+static volatile int64_t s_holdoff_until_us;
 
 static bool s_has_host;
 static esp_bd_addr_t s_host;
@@ -83,6 +100,9 @@ typedef struct {
 } btm_pm_pwr_md_t;
 extern uint8_t BTM_PmRegister(uint8_t mask, uint8_t *p_pm_id, void *p_cb);
 extern uint8_t BTM_SetPowerMode(uint8_t pm_id, uint8_t *remote_bda, btm_pm_pwr_md_t *p_mode);
+extern uint8_t HID_DevDisconnect(void);
+extern uint8_t btm_remove_acl(uint8_t *bd_addr, uint8_t transport);
+#define BT_TRANSPORT_BR_EDR 1
 typedef struct alarm_t osi_alarm_t;
 typedef struct osi_thread osi_thread_t;
 typedef void (*osi_alarm_callback_t)(void *data);
@@ -102,6 +122,33 @@ extern int osi_alarm_set(osi_alarm_t *alarm, uint64_t timeout_ms);
 
 static osi_alarm_t *s_pm_alarm;
 static uint8_t s_pm_id = 0xFF;
+static osi_alarm_t *s_abort_alarm;
+
+/* Bluedroid task: tear down a connect attempt that never finished. A
+ * sleeping console can keep the radio link up but leave the HID channel
+ * request unanswered; Bluedroid then stays "connecting" and refuses every
+ * later attempt as busy. Dropping the link makes it report the attempt as
+ * failed, and the next attempt starts from scratch. */
+static void abort_alarm_cb(void *arg)
+{
+    (void)arg;
+    if (s_connected) {
+        return;
+    }
+    uint8_t hid = HID_DevDisconnect();
+    uint8_t acl = btm_remove_acl(s_host, BT_TRANSPORT_BR_EDR);
+    ESP_LOGW(TAG, "dropped stuck connect attempt (hid %u, acl %u)", hid, acl);
+}
+
+static void post_abort(void)
+{
+    if (!s_abort_alarm) {
+        s_abort_alarm = osi_alarm_new("jc_abort", abort_alarm_cb, NULL, btu_get_current_thread());
+    }
+    if (s_abort_alarm) {
+        osi_alarm_set(s_abort_alarm, 1);
+    }
+}
 
 static esp_hidd_app_param_t s_app_param;
 static esp_hidd_qos_param_t s_qos;
@@ -150,7 +197,17 @@ static void try_reconnect(void)
     if (!s_registered || s_connected || !s_has_host) {
         return;
     }
-    if (s_connecting && esp_timer_get_time() - s_connecting_since < CONNECT_TIMEOUT_US) {
+    if (esp_timer_get_time() < s_holdoff_until_us) {
+        return;
+    }
+    if (s_connecting) {
+        int64_t age = esp_timer_get_time() - s_connecting_since;
+        if (age < CONNECT_TIMEOUT_US) {
+            return;
+        }
+        ESP_LOGW(TAG, "connect attempt still pending after %lld s: dropping it", age / 1000000);
+        post_abort();
+        s_connecting_since = esp_timer_get_time(); /* re-check after another timeout */
         return;
     }
     char buf[18];
@@ -209,6 +266,18 @@ static void gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
         esp_bt_gap_pin_reply(param->pin_req.bda, true, param->pin_req.min_16_digit ? 16 : 4, pin);
         break;
     }
+    case ESP_BT_GAP_ACL_CONN_CMPL_STAT_EVT:
+        /* Status 0: the console answered the page. Anything else (e.g. page
+         * timeout) means it did not respond at all. */
+        ESP_LOGI(TAG, "ACL connect: status 0x%x", param->acl_conn_cmpl_stat.stat);
+        if (param->acl_conn_cmpl_stat.stat == ESP_BT_STATUS_SUCCESS) {
+            s_acl_up = true;
+        }
+        break;
+    case ESP_BT_GAP_ACL_DISCONN_CMPL_STAT_EVT:
+        ESP_LOGI(TAG, "ACL disconnect: reason 0x%x", param->acl_disconn_cmpl_stat.reason);
+        s_acl_up = false;
+        break;
     case ESP_BT_GAP_MODE_CHG_EVT:
         ESP_LOGI(TAG, "link %s, interval %u slots (%lu us)",
                  param->mode_chg.mode == ESP_BT_PM_MD_SNIFF ? "sniff"
@@ -248,6 +317,7 @@ static void on_link_up(const uint8_t *bda)
 static void on_link_down(void)
 {
     bool was_connected = s_connected;
+    bool we_dropped_it = s_recover_since_us != 0; /* dead-link watchdog */
     s_connected = false;
     s_connecting = false;
     s_in_flight = 0;
@@ -255,7 +325,16 @@ static void on_link_down(void)
     s_recover_since_us = 0;
     esp_coex_status_bit_clear(ESP_COEX_ST_TYPE_BT, ESP_COEX_BT_ST_A2DP_STREAMING);
     if (was_connected) {
-        ESP_LOGI(TAG, "disconnected");
+        s_link_down_us = esp_timer_get_time();
+        if (s_acl_up && !we_dropped_it) {
+            /* radio link still up: the console closed the HID channels on
+             * purpose, which is what it does when it goes to sleep */
+            s_holdoff_until_us = s_link_down_us + SLEEP_HOLDOFF_US;
+            ESP_LOGI(TAG, "disconnected by the console: reconnecting in %d s or on a button press",
+                     (int)(SLEEP_HOLDOFF_US / 1000000));
+        } else {
+            ESP_LOGI(TAG, "disconnected");
+        }
         if (s_cb.disconnected) {
             s_cb.disconnected();
         }
@@ -290,13 +369,23 @@ static void hidd_cb(esp_hidd_cb_event_t event, esp_hidd_cb_param_t *param)
         break;
 
     case ESP_HIDD_OPEN_EVT:
-        if (param->open.status != ESP_HIDD_SUCCESS) {
+        if (param->open.status == ESP_HIDD_BUSY) {
+            /* Bluedroid is still busy with an earlier attempt: keep waiting
+             * for it, so the timeout above can clear it if it hangs. */
+            ESP_LOGW(TAG, "open refused: an earlier attempt is still pending");
+        } else if (param->open.status != ESP_HIDD_SUCCESS) {
             ESP_LOGW(TAG, "open failed: %d", param->open.status);
             s_connecting = false;
         } else if (param->open.conn_status == ESP_HIDD_CONN_STATE_CONNECTING) {
             s_connecting = true;
             s_connecting_since = esp_timer_get_time();
         } else if (param->open.conn_status == ESP_HIDD_CONN_STATE_CONNECTED) {
+            if (!s_connecting && s_link_down_us &&
+                esp_timer_get_time() - s_link_down_us < AUTO_REOPEN_WINDOW_US) {
+                ESP_LOGI(TAG, "console closed the link (sleep?): not reopening it");
+                esp_bt_hid_device_disconnect();
+                break;
+            }
             on_link_up(param->open.bd_addr);
         }
         break;
@@ -407,6 +496,9 @@ void bt_hid_init(jc_type_t type, const bt_hid_callbacks_t *cb)
     ESP_ERROR_CHECK(esp_bluedroid_enable());
 
     ESP_ERROR_CHECK(esp_bt_gap_register_callback(gap_cb));
+    if (esp_bt_gap_set_page_timeout(PAGE_TIMEOUT_SLOTS) != ESP_OK) {
+        ESP_LOGW(TAG, "could not set the page timeout");
+    }
     esp_bt_gap_set_device_name(jc_type_name(type));
     set_class_of_device();
 
@@ -517,6 +609,23 @@ static void pm_alarm_cb(void *arg) /* Bluedroid (BTU) task */
     uint8_t st = BTM_SetPowerMode(s_pm_id, s_host, &md);
     ESP_LOGI(TAG, "requested fast sniff (%u..%u slots, %u attempts): status %u", FAST_SNIFF_MIN,
              FAST_SNIFF_MAX, FAST_SNIFF_ATTEMPT, st);
+}
+
+static void wake_pending_cb(void *arg, uint32_t unused) /* timer task */
+{
+    (void)arg;
+    (void)unused;
+    try_reconnect();
+}
+
+void bt_hid_button_pressed(void)
+{
+    if (s_holdoff_until_us == 0 || s_connected) {
+        return;
+    }
+    s_holdoff_until_us = 0;
+    ESP_LOGI(TAG, "button pressed: reconnecting now");
+    xTimerPendFunctionCall(wake_pending_cb, NULL, 0, 0);
 }
 
 void bt_hid_request_fast_link(uint32_t delay_ms)

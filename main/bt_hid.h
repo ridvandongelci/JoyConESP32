@@ -44,6 +44,10 @@ void bt_hid_start_pairing(void);
 
 bt_hid_state_t bt_hid_get_state(void);
 
+/* Call when a button is pressed while not connected: ends the pause after
+ * the console went to sleep and reconnects at once. */
+void bt_hid_button_pressed(void);
+
 /* Asks the console, once, for a link schedule with more airtime (sniff
  * 6.25..11.25 ms, 4 slots per anchor) after delay_ms. Used while it reads
  * amiibo: its own game schedule is too slow for the large NFC reports. */
