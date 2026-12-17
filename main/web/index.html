@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#121418">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>JoyConESP</title>
+<style>
+:root{--u:min(1vh,.5vw);--bg:#121418;--btn:#252932;--edge:#3a404c;--txt:#d3d9e4;--dim:#808898;--acc:#4f8cff;--ok:#3ecf74;--warn:#f0b429;--bad:#f0565b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,input,select{font:inherit;color:inherit}
+#pad{position:fixed;inset:0;touch-action:none}
+.c{position:absolute;transform:translate(-50%,-50%)}
+.b{background:var(--btn);border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--txt)}
+.b.on{background:var(--acc);border-color:#8fb4ff;color:#fff;transform:translate(-50%,-50%) scale(.93)}
+.sh{width:13vw;height:calc(var(--u)*12);border-radius:calc(var(--u)*3);font-size:calc(var(--u)*4.5)}
+#zl{border-top-left-radius:calc(var(--u)*8)}#zr{border-top-right-radius:calc(var(--u)*8)}
+.sm{width:calc(var(--u)*10);height:calc(var(--u)*10);border-radius:50%;font-size:calc(var(--u)*5)}
+.sm.sq{border-radius:calc(var(--u)*2.4)}
+.sm.tx{font-size:calc(var(--u)*3.6)}
+.stick{width:calc(var(--u)*40);height:calc(var(--u)*40);border-radius:50%;background:radial-gradient(circle,#1b1e25 0,#20242c 70%,#262a33 100%);border:1px solid var(--edge)}
+.knob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;background:#3a404c;border:1px solid #4a5160;box-shadow:0 3px 10px #0008;pointer-events:none}
+.stick.on .knob{background:var(--acc);border-color:#8fb4ff}
+#dpad{width:calc(var(--u)*36);height:calc(var(--u)*36)}
+#dpad .arm{position:absolute;background:var(--btn);border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:calc(var(--u)*4)}
+#dpad .arm.on{background:var(--acc);color:#fff;border-color:#8fb4ff}
+#up{left:33%;top:0;width:34%;height:36%;border-radius:18% 18% 0 0}
+#down{left:33%;bottom:0;width:34%;height:36%;border-radius:0 0 18% 18%}
+#left{left:0;top:33%;width:36%;height:34%;border-radius:18% 0 0 18%}
+#right{right:0;top:33%;width:36%;height:34%;border-radius:0 18% 18% 0}
+#dpad .mid{position:absolute;left:33%;top:33%;width:34%;height:34%;background:var(--btn);border-top:0;border-bottom:0}
+#abxy{width:calc(var(--u)*46);height:calc(var(--u)*46)}
+.fb{width:calc(var(--u)*16);height:calc(var(--u)*16);border-radius:50%;font-size:calc(var(--u)*6.5)}
+#bar{position:fixed;top:calc(var(--u)*2);left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;background:#1a1d23;border:1px solid var(--edge);border-radius:999px;padding:3px 4px 3px 12px;white-space:nowrap;font-size:clamp(11px,calc(var(--u)*3.6),14px);max-width:38vw}
+#dot{width:9px;height:9px;border-radius:50%;background:var(--bad);flex:none}
+#state{overflow:hidden;text-overflow:ellipsis}
+#leds{display:flex;gap:3px;flex:none}
+#leds i{width:6px;height:10px;border-radius:2px;background:#333944}
+#leds i.on{background:var(--ok)}#leds i.fl{animation:bl .6s steps(1) infinite}
+@keyframes bl{50%{background:var(--ok)}}
+#rm{width:22px;height:10px;border-radius:3px;background:#333944;overflow:hidden;flex:none}
+#rm b{display:block;height:100%;width:0;background:var(--warn)}
+.ib{border:0;background:#262a33;border-radius:999px;width:30px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.ib svg{width:16px;height:16px;fill:none;stroke:var(--txt);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#jc{display:none}body.jc #jc{display:block}
+#rotate{position:fixed;inset:0;z-index:5;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+@media (orientation:portrait){#rotate{display:flex}}
+#rotate svg{width:64px;height:64px;fill:none;stroke:var(--dim);stroke-width:1.5}
+.pb{border:1px solid var(--edge);background:#262a33;border-radius:10px;padding:9px 16px;cursor:pointer}
+.pb.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.pb.danger{color:var(--bad)}
+.pb:disabled{opacity:.45;cursor:default}
+#sheet{position:fixed;inset:0;z-index:6;background:#000a;display:none;align-items:center;justify-content:center;padding:12px;-webkit-user-select:text;user-select:text}
+#sheet.open{display:flex}
+#panel{background:#1a1d23;border:1px solid var(--edge);border-radius:16px;width:min(640px,100%);max-height:100%;overflow:auto;padding:16px 18px}
+#panel h2{font-size:16px;margin:0}#panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:18px 0 8px}
+.hd{display:flex;align-items:center;justify-content:space-between}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.tg input{width:20px;height:20px;accent-color:var(--acc)}
+.note{color:var(--dim);font-size:12.5px;margin:6px 0 0}
+.warn{color:var(--warn)}
+.seg{display:flex;border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#262a33;padding:8px 14px;cursor:pointer}.seg button.sel{background:var(--acc);color:#fff}
+input[type=text],input[type=password]{background:#121418;border:1px solid var(--edge);border-radius:10px;padding:8px 10px;min-width:0;flex:1 1 160px}
+code{background:#121418;border:1px solid var(--edge);border-radius:6px;padding:1px 6px;font-size:13px}
+#toast{position:fixed;left:50%;bottom:calc(var(--u)*4);transform:translateX(-50%);z-index:7;background:#2c313b;border:1px solid var(--edge);border-radius:999px;padding:8px 16px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="pad">
+  <div class="c b sh" id="zl" data-btn="ZL" style="left:8vw;top:9vh">ZL</div>
+  <div class="c b sh" data-btn="L" style="left:23vw;top:9vh">L</div>
+  <div class="c b sh" data-btn="R" style="left:77vw;top:9vh">R</div>
+  <div class="c b sh" id="zr" data-btn="ZR" style="left:92vw;top:9vh">ZR</div>
+
+  <div class="c b sm" data-btn="MINUS" style="left:41vw;top:31vh">&minus;</div>
+  <div class="c b sm" data-btn="PLUS" style="left:59vw;top:31vh">+</div>
+  <div class="c b sm sq" data-btn="CAPTURE" style="left:44vw;top:48vh" aria-label="Capture"><svg viewBox="0 0 10 10" width="40%" height="40%"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg></div>
+  <div class="c b sm" data-btn="HOME" style="left:56vw;top:48vh" aria-label="Home"><svg viewBox="0 0 24 24" width="50%" height="50%" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></div>
+
+  <div class="c stick" id="ls" data-stick="0" style="left:16vw;top:48vh"><div class="knob"></div></div>
+  <div class="c stick" id="rs" data-stick="1" style="left:66vw;top:77vh"><div class="knob"></div></div>
+
+  <div class="c" id="dpad" style="left:34vw;top:77vh">
+    <div class="arm" id="up">&#9650;</div><div class="arm" id="down">&#9660;</div>
+    <div class="arm" id="left">&#9664;</div><div class="arm" id="right">&#9654;</div>
+    <div class="mid"></div>
+  </div>
+
+  <div class="c" id="abxy" style="left:84vw;top:48vh">
+    <div class="c b fb" data-btn="X" style="left:50%;top:17%">X</div>
+    <div class="c b fb" data-btn="A" style="left:83%;top:50%">A</div>
+    <div class="c b fb" data-btn="B" style="left:50%;top:83%">B</div>
+    <div class="c b fb" data-btn="Y" style="left:17%;top:50%">Y</div>
+  </div>
+
+  <div class="c b sm tx" data-btn="LSTICK" style="left:6vw;top:86vh">L&#8203;S</div>
+  <div class="c b sm tx" data-btn="RSTICK" style="left:94vw;top:86vh">R&#8203;S</div>
+  <div id="jc">
+    <div class="c b sm tx" data-btn="SL" style="left:45vw;top:66vh">SL</div>
+    <div class="c b sm tx" data-btn="SR" style="left:55vw;top:66vh">SR</div>
+  </div>
+</div>
+
+<div id="bar">
+  <span id="dot"></span><span id="state">Connecting&hellip;</span>
+  <span id="leds"><i></i><i></i><i></i><i></i></span>
+  <span id="rm" title="Rumble"><b></b></span>
+  <button class="ib" id="fsb" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ib" id="setb" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+
+<div id="rotate">
+  <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 4.5A9 9 0 0 1 17 4.5M17 4.5l-1.5-1.5M17 4.5l-2 .5"/></svg>
+  <div>Turn your phone sideways to use the controller.</div>
+  <button class="pb pri" id="fsb2">Full screen, sideways</button>
+</div>
+
+<div id="sheet">
+  <div id="panel">
+    <div class="hd"><h2>Settings</h2><button class="pb" id="close">Close</button></div>
+
+    <h3>Vibration</h3>
+    <label class="tg"><span>Vibrate the phone when the game rumbles</span><input type="checkbox" id="optRumble"></label>
+    <label class="tg"><span>Short buzz when pressing a button</span><input type="checkbox" id="optTap"></label>
+    <div class="row"><button class="pb" id="testVib">Test vibration</button></div>
+    <p class="note" id="vibNote"></p>
+
+    <h3>Controller</h3>
+    <p class="note" id="ctlInfo"></p>
+    <div class="row" style="margin-top:8px">
+      <div class="seg" id="typeSeg"><button data-t="pro">Pro Controller</button><button data-t="left">Joy-Con (L)</button><button data-t="right">Joy-Con (R)</button></div>
+    </div>
+    <p class="note">Changing the type restarts the ESP32; pair it again in <b>Controllers &rsaquo; Change Grip/Order</b>.</p>
+    <div class="row" style="margin-top:8px">
+      <button class="pb" id="pairBtn">Pair with a Switch again</button>
+    </div>
+
+    <h3>Amiibo</h3>
+    <p class="note" id="amiiboInfo">No amiibo loaded.</p>
+    <div class="row" style="margin-top:8px">
+      <button class="pb pri" id="amiiboUpload">Upload amiibo .bin&hellip;</button>
+      <input type="file" id="amiiboFile" accept=".bin,.nfc,application/octet-stream" hidden>
+      <button class="pb" id="amiiboTap">Tap on reader</button>
+      <button class="pb" id="amiiboRemove">Take off reader</button>
+      <button class="pb danger" id="amiiboDelete">Delete</button>
+    </div>
+    <p class="note">Use a raw 540-byte NTAG215 dump. It's saved on the ESP32 and stays after a restart. When a game asks you to touch an amiibo, tap <b>Tap on reader</b>.</p>
+
+    <h3>Wi-Fi</h3>
+    <p class="note" id="apInfo"></p>
+    <p class="note" id="homeInfo"></p>
+    <div class="row" style="margin-top:8px">
+      <input type="text" id="ssid" placeholder="Home network name" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input type="password" id="pass" placeholder="Password" autocomplete="off">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="pb pri" id="saveWifi">Join this network</button>
+      <button class="pb danger" id="forgetWifi">Forget home network</button>
+    </div>
+    <p class="note">The ESP32 restarts and keeps its own network too. Controls respond fastest over the ESP32's own network.</p>
+    <p class="note" id="foot"></p>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const BTN = {Y:1<<0,X:1<<1,B:1<<2,A:1<<3,R:1<<6,ZR:1<<7,MINUS:1<<8,PLUS:1<<9,RSTICK:1<<10,LSTICK:1<<11,
+  HOME:1<<12,CAPTURE:1<<13,DOWN:1<<16,UP:1<<17,RIGHT:1<<18,LEFT:1<<19,L:1<<22,ZL:1<<23};
+const canVibrate = typeof navigator.vibrate === "function";
+const opts = Object.assign({rumble:true, tap:true}, JSON.parse(localStorage.getItem("jcOpts") || "{}"));
+let ctype = "pro", status = null;
+const bit = n => n === "SL" ? (ctype === "right" ? 1<<5 : 1<<21) : n === "SR" ? (ctype === "right" ? 1<<4 : 1<<20) : (BTN[n] || 0);
+
+/* ---------------------------------------------------------------- input */
+const pad = $("#pad"), sticks = [$("#ls"), $("#rs")], dpad = $("#dpad"), abxy = $("#abxy");
+const ptrs = new Map();
+const axes = [0, 0, 0, 0];
+let mask = 0;
+
+function dpadHit(x, y) {
+  const r = dpad.getBoundingClientRect();
+  const dx = (x - r.left - r.width / 2) / (r.width / 2), dy = (y - r.top - r.height / 2) / (r.height / 2);
+  if (Math.hypot(dx, dy) < 0.22) return 0;
+  const s = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)); /* 0 = right, counter-clockwise */
+  const dirs = [BTN.RIGHT, BTN.RIGHT|BTN.UP, BTN.UP, BTN.UP|BTN.LEFT, BTN.LEFT, BTN.LEFT|BTN.DOWN, BTN.DOWN, BTN.DOWN|BTN.RIGHT];
+  return dirs[(s + 8) % 8];
+}
+function abxyHit(x, y) {
+  let m = 0, best = 0, bestD = Infinity;
+  for (const el of abxy.children) {
+    const r = el.getBoundingClientRect(), rad = r.width / 2;
+    const d = Math.hypot(x - r.left - rad, y - r.top - rad) / rad;
+    if (d < 1.12) m |= bit(el.dataset.btn); /* between two buttons presses both */
+    if (d < bestD) { bestD = d; best = bit(el.dataset.btn); }
+  }
+  return m || (bestD < 1.6 ? best : 0);
+}
+function hit(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return 0;
+  if (el.closest("#dpad")) return dpadHit(x, y);
+  if (el.closest("#abxy")) return abxyHit(x, y);
+  const b = el.closest("[data-btn]");
+  return b ? bit(b.dataset.btn) : 0;
+}
+function moveStick(i, x, y) {
+  const r = sticks[i].getBoundingClientRect(), rad = r.width * 0.36;
+  let dx = (x - r.left - r.width / 2) / rad, dy = (r.top + r.height / 2 - y) / rad;
+  const m = Math.hypot(dx, dy);
+  if (m > 1) { dx /= m; dy /= m; }
+  if (m < 0.06) { dx = 0; dy = 0; }
+  setStick(i, dx, dy, rad);
+}
+function setStick(i, x, y, rad) {
+  axes[i * 2] = Math.round(x * 1000);
+  axes[i * 2 + 1] = Math.round(y * 1000);
+  const k = sticks[i].firstElementChild;
+  k.style.transform = rad ? `translate(${x * rad}px,${-y * rad}px)` : "";
+  sticks[i].classList.toggle("on", !!rad);
+}
+pad.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  const st = e.target.closest(".stick");
+  if (st) {
+    const i = +st.dataset.stick;
+    for (const p of ptrs.values()) if (p.stick === i) return; /* one finger per stick */
+    ptrs.set(e.pointerId, {stick: i});
+    moveStick(i, e.clientX, e.clientY);
+  } else {
+    ptrs.set(e.pointerId, {mask: hit(e.clientX, e.clientY)});
+  }
+  try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+  update();
+});
+pad.addEventListener("pointermove", e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  if (p.stick !== undefined) moveStick(p.stick, e.clientX, e.clientY);
+  else p.mask = hit(e.clientX, e.clientY); /* slide between buttons */
+  update();
+});
+function lift(e) {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  if (p.stick !== undefined) setStick(p.stick, 0, 0, 0);
+  ptrs.delete(e.pointerId);
+  update();
+}
+["pointerup", "pointercancel", "lostpointercapture"].forEach(t => pad.addEventListener(t, lift));
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+function releaseAll() {
+  ptrs.clear();
+  setStick(0, 0, 0, 0); setStick(1, 0, 0, 0);
+  update();
+}
+
+const btnEls = $$("[data-btn]"), arms = {UP: $("#up"), DOWN: $("#down"), LEFT: $("#left"), RIGHT: $("#right")};
+function update() {
+  let m = 0;
+  for (const p of ptrs.values()) if (p.mask) m |= p.mask;
+  const added = m & ~mask;
+  if (m !== mask) {
+    mask = m;
+    for (const el of btnEls) el.classList.toggle("on", !!(m & bit(el.dataset.btn)));
+    for (const k in arms) arms[k].classList.toggle("on", !!(m & BTN[k]));
+    if (added && opts.tap && canVibrate && !rLevel) navigator.vibrate(12);
+  }
+  schedule();
+}
+
+/* ------------------------------------------------------------- network */
+let ws = null, lastSent = 0, lastHeard = 0, dirty = false;
+function schedule() { if (!dirty) { dirty = true; requestAnimationFrame(() => { dirty = false; send(); }); } }
+function send() {
+  if (!ws || ws.readyState !== 1) return;
+  const v = new DataView(new ArrayBuffer(13));
+  v.setUint8(0, 1);
+  v.setUint32(1, mask >>> 0, true);
+  for (let i = 0; i < 4; i++) v.setInt16(5 + i * 2, axes[i], true);
+  ws.send(v.buffer);
+  lastSent = performance.now();
+}
+setInterval(() => {
+  if (performance.now() - lastSent > 90) send(); /* keep-alive: the ESP32 releases everything after 0.5 s */
+  if (ws && ws.readyState === 1 && performance.now() - lastHeard > 3000) ws.close(); /* Wi-Fi dropped */
+}, 50);
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { lastHeard = performance.now(); send(); render(); };
+  ws.onclose = () => { ws = null; setRumble(0); render(); setTimeout(connect, 1000); };
+  ws.onerror = () => { try { ws.close(); } catch (_) {} };
+  ws.onmessage = e => {
+    lastHeard = performance.now();
+    if (typeof e.data !== "string") {
+      const d = new Uint8Array(e.data);
+      if (d[0] === 0x10 && d.length >= 2) setRumble(d[1] / 255);
+      return;
+    }
+    let m;
+    try { m = JSON.parse(e.data); } catch (_) { return; }
+    if (m.t === "status") { status = m; render(); }
+    else if (m.t === "msg") toast(m.text, 4000);
+  };
+}
+function cmd(text) {
+  if (!ws || ws.readyState !== 1) { toast("Not connected to the ESP32"); return false; }
+  ws.send(text);
+  return true;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) { releaseAll(); setRumble(0); } });
+
+/* -------------------------------------------------------------- rumble */
+let rLevel = 0, rTimer = null;
+function setRumble(a) {
+  $("#rm b").style.width = Math.round(a * 100) + "%";
+  const lvl = a >= 0.75 ? 4 : a >= 0.5 ? 3 : a >= 0.25 ? 2 : a >= 0.06 ? 1 : 0;
+  if (lvl === rLevel) return;
+  rLevel = lvl;
+  applyRumble();
+}
+function applyRumble() {
+  clearInterval(rTimer); rTimer = null;
+  if (!canVibrate) return;
+  if (!rLevel || !opts.rumble) { navigator.vibrate(0); return; }
+  /* Browsers can only switch the motor on and off: pulse it for weaker rumble. */
+  const on = [0, 10, 18, 28, 40][rLevel], off = 40 - on;
+  const pat = off ? Array.from({length: 98}, (_, i) => i % 2 ? off : on) : [2000];
+  navigator.vibrate(pat);
+  rTimer = setInterval(() => navigator.vibrate(pat), 1800);
+}
+
+/* ------------------------------------------------------------------ UI */
+const STATE = {
+  connected: ["Connected", "var(--ok)"],
+  pairing: ["Pairing: open Change Grip/Order", "var(--warn)"],
+  reconnecting: ["Waiting for the Switch", "var(--warn)"],
+  starting: ["Starting", "var(--warn)"],
+};
+function render() {
+  const online = ws && ws.readyState === 1;
+  const [txt, col] = !online ? ["No link to the ESP32", "var(--bad)"] : status ? (STATE[status.bt] || [status.bt, "var(--warn)"]) : ["Connecting\u2026", "var(--warn)"];
+  $("#state").textContent = txt;
+  $("#dot").style.background = col;
+  const lights = online && status ? status.lights : 0;
+  $$("#leds i").forEach((el, i) => { el.className = (lights >> i) & 1 ? "on" : (lights >> (i + 4)) & 1 ? "fl" : ""; });
+  if (!status) return;
+  if (status.type !== ctype) { ctype = status.type; document.body.classList.toggle("jc", ctype !== "pro"); update(); }
+  if (status.bt !== "connected" || !status.vib) setRumble(0);
+  $$("#typeSeg button").forEach(b => b.classList.toggle("sel", b.dataset.t === ctype));
+  $("#ctlInfo").textContent = `Emulating a ${status.typeName}. Bluetooth: ${txt.toLowerCase()}.` + (status.bt === "connected" ? ` Game rumble ${status.vib ? "on" : "off"}.` : "");
+  $("#apInfo").innerHTML = `Its own network: <b></b>, page at <code>http://${status.apIp}</code>`;
+  $("#apInfo b").textContent = status.ap;
+  const home = $("#homeInfo");
+  if (!status.home) home.textContent = "Not joined to a home network.";
+  else if (status.homeIp) { home.innerHTML = `Joined <b></b>: page at <code>http://${status.homeIp}</code> or <code>http://${status.host}</code>`; home.querySelector("b").textContent = status.home; }
+  else { home.innerHTML = `Trying to join <b></b>\u2026`; home.querySelector("b").textContent = status.home; }
+  $("#foot").textContent = `Free memory on the ESP32: ${Math.round(status.heap / 1024)} KB`;
+  renderAmiibo();
+}
+
+let toastTimer;
+function toast(t, ms = 2200) {
+  const el = $("#toast");
+  el.textContent = t; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+}
+
+async function fullscreen() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI: "hide"});
+    else { await document.exitFullscreen(); return; }
+  } catch (_) { toast("Full screen isn't available in this browser"); return; }
+  try { await screen.orientation.lock("landscape"); } catch (_) {}
+}
+$("#fsb").onclick = fullscreen;
+$("#fsb2").onclick = fullscreen;
+
+const sheet = $("#sheet");
+$("#setb").onclick = () => { releaseAll(); sheet.classList.add("open"); };
+$("#close").onclick = () => sheet.classList.remove("open");
+sheet.addEventListener("click", e => { if (e.target === sheet) sheet.classList.remove("open"); });
+
+const saveOpts = () => localStorage.setItem("jcOpts", JSON.stringify(opts));
+$("#optRumble").checked = opts.rumble;
+$("#optTap").checked = opts.tap;
+$("#optRumble").onchange = e => { opts.rumble = e.target.checked; saveOpts(); applyRumble(); };
+$("#optTap").onchange = e => { opts.tap = e.target.checked; saveOpts(); };
+$("#testVib").onclick = () => {
+  if (!canVibrate) return;
+  navigator.vibrate([60, 60, 60, 60, 300]);
+};
+$("#vibNote").innerHTML = canVibrate
+  ? "Rumble strength is approximated by pulsing, since browsers can only switch the motor on and off. Nothing happens if vibration is turned off in the phone's settings or by battery saver."
+  : '<span class="warn">This browser can\u2019t vibrate the phone (iPhones and desktop browsers don\u2019t support it). The bar at the top still shows the rumble.</span>';
+
+$$("#typeSeg button").forEach(b => b.onclick = () => {
+  if (b.dataset.t === ctype) return;
+  if (confirm(`Switch to ${b.textContent}? The ESP32 restarts and has to be paired with the Switch again.`)) {
+    if (cmd("type " + b.dataset.t)) toast("Restarting\u2026", 4000);
+  }
+});
+$("#pairBtn").onclick = () => {
+  if (confirm("Forget the current Switch and wait for pairing? Then open Controllers \u203a Change Grip/Order on the Switch.")) {
+    if (cmd("pair")) toast("Pairing mode: open Change Grip/Order on the Switch", 4000);
+  }
+};
+/* ------------------------------------------------------------- amiibo */
+const amiiboFileInput = $("#amiiboFile");
+$("#amiiboUpload").onclick = () => amiiboFileInput.click();
+amiiboFileInput.onchange = async () => {
+  const f = amiiboFileInput.files[0];
+  amiiboFileInput.value = "";
+  if (!f) return;
+  if (f.size < 532 || f.size > 572) { toast(`${f.name} is ${f.size} bytes: amiibo dumps are 540 bytes`, 4000); return; }
+  const btn = $("#amiiboUpload");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/amiibo", {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: await f.arrayBuffer()});
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      localStorage.setItem("jcAmiiboName", f.name.replace(/\.[^.]+$/, ""));
+      toast(`${f.name} loaded and placed on the reader`, 3000);
+    } else toast(j.msg || `Upload failed (${r.status})`, 5000);
+  } catch (_) {
+    toast("Upload failed: no connection to the ESP32", 4000);
+  } finally { btn.disabled = false; }
+};
+$("#amiiboTap").onclick = () => { if (cmd("amiibo tap")) toast("Amiibo placed on the reader"); };
+$("#amiiboRemove").onclick = () => { if (cmd("amiibo remove")) toast("Amiibo taken off the reader"); };
+$("#amiiboDelete").onclick = () => {
+  if (confirm("Delete the amiibo stored on the ESP32?") && cmd("amiibo clear")) {
+    localStorage.removeItem("jcAmiiboName");
+    toast("Amiibo deleted");
+  }
+};
+function renderAmiibo() {
+  const st = status ? status.amiibo : "none", name = localStorage.getItem("jcAmiiboName");
+  const info = $("#amiiboInfo");
+  if (st === "none") info.textContent = "No amiibo loaded.";
+  else {
+    info.innerHTML = `Loaded: <b></b> &middot; ${st === "present" ? "on the reader" : "not on the reader"}`;
+    info.querySelector("b").textContent = name || "amiibo";
+  }
+  $("#amiiboTap").disabled = st !== "loaded";
+  $("#amiiboRemove").disabled = st !== "present";
+  $("#amiiboDelete").disabled = st === "none";
+}
+$("#saveWifi").onclick = () => {
+  const s = $("#ssid").value.trim(), p = $("#pass").value;
+  if (!s) { toast("Enter the network name"); return; }
+  if (p && (p.length < 8 || p.length > 63)) { toast("Wi-Fi passwords are 8 to 63 characters"); return; }
+  cmd(`wifi\x1f${s}\x1f${p}`);
+};
+$("#forgetWifi").onclick = () => { if (confirm("Stop joining the home network?")) cmd("wifi\x1f"); };
+
+render();
+connect();
+</script>
+</body>
+</html>

@@ -71,4 +71,45 @@ menu "JoyConESP"
         depends on JC_CUSTOM_COLORS
         default 0x323232
 
+    menu "Web controller (Wi-Fi)"
+
+        config JC_WEB_ENABLED
+            bool "Host a touch controller page over Wi-Fi"
+            default y
+            help
+                Runs a Wi-Fi network and a web page with buttons, sticks and
+                phone vibration. Wi-Fi shares the radio with Bluetooth, which
+                adds a little latency.
+
+        config JC_WIFI_AP_SSID
+            string "Network name"
+            depends on JC_WEB_ENABLED
+            default "JoyConESP"
+
+        config JC_WIFI_AP_SUFFIX
+            bool "Append the last 4 MAC digits to the network name"
+            depends on JC_WEB_ENABLED
+            default y
+
+        config JC_WIFI_AP_PASSWORD
+            string "Network password (8+ characters, empty = open)"
+            depends on JC_WEB_ENABLED
+            default "joyconesp"
+
+        config JC_WIFI_AP_CHANNEL
+            int "Network channel"
+            depends on JC_WEB_ENABLED
+            range 1 13
+            default 6
+            help
+                Used while not joined to a home network (then the home
+                network's channel is used).
+
+        config JC_WEB_HOSTNAME
+            string "mDNS host name (<name>.local on the home network)"
+            depends on JC_WEB_ENABLED
+            default "joycon"
+
+    endmenu
+
 endmenu

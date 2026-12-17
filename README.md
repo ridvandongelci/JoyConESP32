@@ -1,6 +1,6 @@
 # JoyConESP
 
-ESP32 firmware that makes the board appear to a Nintendo Switch as a **Pro Controller**, **Joy-Con (L)**, or **Joy-Con (R)** over Bluetooth. You can drive it from GPIO buttons and analog sticks, or from a serial console with no wiring at all. It also emulates amiibo (NFC read and write).
+ESP32 firmware that makes the board appear to a Nintendo Switch as a **Pro Controller**, **Joy-Con (L)**, or **Joy-Con (R)** over Bluetooth. You can drive it from GPIO buttons and analog sticks, from a touch controller page on your phone over Wi-Fi (with phone vibration for game rumble), or from a serial console with no wiring at all. It also emulates amiibo (NFC read and write).
 
 The protocol logic is ported from [JoyConDroid](https://github.com/TeamJCD/JoyConDroid): the HID descriptor, the SPI flash contents, the subcommand handlers, the IMU quaternion packing, and the NFC/MCU state machine. Other details come from dekuNukem's [Nintendo_Switch_Reverse_Engineering](https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering) notes.
 
@@ -33,6 +33,28 @@ To pair with a different console, or after removing the controller on the Switch
 - hold the **BOOT** button (GPIO0) for 3 seconds, or
 - type `pair` in the console.
 
+## Phone controller (Wi-Fi)
+
+The ESP32 runs its own Wi-Fi network and serves a touch controller page: buttons, two thumbsticks, the D-pad (diagonals included), and phone vibration when the game rumbles.
+
+1. On the phone, join the Wi-Fi network **`JoyConESP-XXXX`**, password **`joyconesp`**. The `XXXX` part comes from the board's MAC address; the `wifi` console command and the boot log print the full name.
+2. The page usually opens by itself, like a hotel login page. For vibration and full screen, open **`http://192.168.4.1`** in Chrome instead, and add it to the home screen.
+3. Turn the phone sideways. Tap the full-screen button in the top bar.
+
+The phone shows "no internet" on this network. Choose to stay connected; mobile data keeps working.
+
+To use the page on your home network instead, enter its name and password under **Settings › Wi-Fi** on the page, or type `wifi <name> <password>` in the console. The ESP32 restarts, joins that network and keeps its own network too. On the home network the page is at `http://joycon.local` (works on iPhones and most recent Android phones) or at the address that `wifi` prints. Controls respond faster over the ESP32's own network: on a home network the ESP32 has to stay in Wi-Fi power save because it shares the radio with Bluetooth, which delays incoming input by around 100 ms or more, depending on the router.
+
+The top bar shows the Bluetooth state, the player lights the Switch assigned, and a rumble meter. The settings panel turns vibration on or off, changes the controller type, starts pairing, uploads and taps amiibo, and sets up Wi-Fi.
+
+Notes:
+
+- **Vibration needs Android with Chrome** (or another browser that supports vibration). Browsers can only switch the motor on and off, so weaker rumble is approximated by pulsing. iPhones can't vibrate from a web page; the rumble meter still moves. Vibration also stops if it's turned off in the phone's settings or by battery saver.
+- Fingers can slide between buttons, and touching between two face buttons presses both.
+- If the phone stops sending (it leaves the network, the screen turns off, or the page goes to the background), the ESP32 releases every button after 0.5 seconds.
+- Several phones can be connected at once. Their buttons are combined.
+- Wi-Fi shares the radio with Bluetooth. If games stutter, set the network channel under `idf.py menuconfig` › JoyConESP › Web controller, or turn the page off there.
+
 ## Serial console (115200 baud)
 
 Use the console to test without wiring anything:
@@ -46,13 +68,15 @@ Use the console to test without wiring anything:
 | `amiibo tap` / `amiibo remove` / `amiibo clear` | put the amiibo on the reader / take it off / delete it |
 | `pair` | forget the console and enter pairing mode |
 | `type pro` / `type left` / `type right` | change the emulated controller (reboots, then needs pairing again) |
+| `wifi` | show the Wi-Fi network, password and page address |
+| `wifi <name> <password>` / `wifi forget` | also join a home network (names without spaces; use the page for others) / stop (both reboot) |
 | `status`, `reboot`, `help` | |
 
 Button names: `a b x y l r zl zr minus plus home capture lstick rstick up down left right sl sr`
 
 ### Amiibo
 
-Load a dump once with `amiibo load ...`. When a game asks you to touch an amiibo, run `amiibo tap`, or press the button set as `BOARD_AMIIBO_TAP_GPIO`. This follows JoyConDroid: each time an NFC session starts, the tag is lifted off the reader, so you tap it when the game prompts you. If a game writes to the amiibo (save data), the updated image is saved to flash.
+Load a dump once, either by uploading the `.bin` file under **Settings › Amiibo** on the phone page or with `amiibo load ...` in the console. Use the raw 540-byte NTAG215 dump; decrypted dumps don't work. When a game asks you to touch an amiibo, run `amiibo tap`, or press the button set as `BOARD_AMIIBO_TAP_GPIO`. This follows JoyConDroid: each time an NFC session starts, the tag is lifted off the reader, so you tap it when the game prompts you. If a game writes to the amiibo (save data), the updated image is saved to flash.
 
 ## Wiring
 
@@ -86,6 +110,8 @@ main/
   input.c                 GPIO buttons, ADC sticks, console overrides
   outputs.c               status LED, player LEDs, rumble PWM
   console.c               serial command line
+  web.c                   Wi-Fi network, captive DNS, mDNS, HTTP + WebSocket server
+  web/index.html          the touch controller page (built into the firmware)
   storage.c               NVS: paired console, type, user calibration, amiibo
 test/host/                host test of the protocol core (make run)
 ```
@@ -114,6 +140,6 @@ This plays the console's side of the protocol: the handshake, SPI reads, report 
 
 ## Status and limitations
 
-- The code was written against the ESP-IDF v5.4 Bluedroid API and has not yet been tested with a real Switch. If the console drops the connection, try changing `JC_REPORT_INTERVAL_MS` and `JC_HANDSHAKE_DELAY_MS`, and look at the `bt_hid` log output.
+- Tested on a Switch as a Pro Controller with ESP-IDF v5.5.7: pairing, all buttons and both sticks. If the console drops the connection, try changing `JC_REPORT_INTERVAL_MS` and `JC_HANDSHAKE_DELAY_MS`, and look at the `bt_hid` log output.
 - IR camera emulation (Joy-Con R) is not implemented. The MCU answers NFC requests only.
 - Waking a sleeping Switch from the controller is not supported.

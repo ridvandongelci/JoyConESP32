@@ -8,6 +8,9 @@
  *   amiibo tap|remove|clear
  *   pair                 forget the console, enter pairing mode
  *   type pro|left|right  change the emulated controller (reboots)
+ *   wifi                 show Wi-Fi details and the controller page address
+ *   wifi <ssid> [pass]   also join a home network (no spaces; reboots)
+ *   wifi forget          stop joining the home network (reboots)
  *   status, reboot, help
  */
 #include "console.h"
@@ -22,12 +25,14 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #include "bt_hid.h"
 #include "controller.h"
 #include "input.h"
 #include "storage.h"
+#include "web.h"
 
 #define CONSOLE_UART UART_NUM_0
 #define CONSOLE_LINE_MAX 1300 /* fits "amiibo load " + 572 bytes of hex */
@@ -57,6 +62,7 @@ static void help(void)
            "  amiibo load <hex> | amiibo tap | amiibo remove | amiibo clear\n"
            "  pair                          forget console, enter pairing mode\n"
            "  type <pro|left|right>         change controller type (reboots, re-pair)\n"
+           "  wifi | wifi <ssid> [password] | wifi forget\n"
            "  status | reboot | help\n"
            "buttons: a b x y l r zl zr minus plus home capture lstick rstick\n"
            "         up down left right sl sr (lsl lsr rsl rsr)\n");
@@ -203,13 +209,37 @@ static void execute(char *line)
         printf("type set to %s, rebooting\n", jc_type_name(t));
         vTaskDelay(pdMS_TO_TICKS(200));
         esp_restart();
+    } else if (!strcasecmp(cmd, "wifi")) {
+        char *pass = strtok_r(NULL, " \t", &save);
+        if (!a1) {
+            web_print_status();
+        } else if (!strcasecmp(a1, "forget")) {
+            web_set_home_wifi(NULL, NULL);
+        } else {
+            web_set_home_wifi(a1, pass);
+        }
     } else if (!strcasecmp(cmd, "status")) {
         controller_print_status();
+        web_print_status();
     } else if (!strcasecmp(cmd, "reboot")) {
         esp_restart();
     } else {
         printf("unknown command, try 'help'\n");
     }
+}
+
+static SemaphoreHandle_t s_exec_lock; /* created in console_start() */
+
+void console_execute(const char *cmd)
+{
+    static char line[CONSOLE_LINE_MAX];
+    if (!s_exec_lock) {
+        return;
+    }
+    xSemaphoreTake(s_exec_lock, portMAX_DELAY);
+    strlcpy(line, cmd, sizeof(line));
+    execute(line);
+    xSemaphoreGive(s_exec_lock);
 }
 
 static void console_task(void *arg)
@@ -228,7 +258,7 @@ static void console_task(void *arg)
             if (len > 0) {
                 uart_write_bytes(CONSOLE_UART, "\r\n", 2);
                 line[len] = '\0';
-                execute(line);
+                console_execute(line);
                 len = 0;
             }
         } else if (ch == 0x08 || ch == 0x7F) { /* backspace */
@@ -245,6 +275,7 @@ static void console_task(void *arg)
 
 void console_start(void)
 {
+    s_exec_lock = xSemaphoreCreateMutex();
     if (uart_driver_install(CONSOLE_UART, 2048, 0, 0, NULL, 0) != ESP_OK) {
         ESP_LOGE("console", "UART driver install failed");
         return;

@@ -12,6 +12,7 @@
 #include "input.h"
 #include "outputs.h"
 #include "storage.h"
+#include "web.h"
 
 #if CONFIG_JC_TYPE_LEFT
 #define DEFAULT_TYPE JC_TYPE_LEFT_JOYCON
@@ -31,4 +32,5 @@ void app_main(void)
     input_init();
     controller_start(type);
     console_start();
+    web_start();
 }

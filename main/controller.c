@@ -22,6 +22,7 @@
 #include "input.h"
 #include "outputs.h"
 #include "storage.h"
+#include "web.h"
 
 static const char *TAG = "controller";
 
@@ -95,6 +96,7 @@ static void cb_rumble(void *user, float amp)
 {
     (void)user;
     outputs_set_rumble(amp);
+    web_set_rumble(amp);
 }
 
 static void cb_spi_written(void *user, uint32_t addr, const uint8_t *data, uint8_t len)
@@ -293,4 +295,13 @@ void controller_print_status(void)
     printf("amiibo:      %s%s\n", s_ctx.nfc.amiibo_loaded ? "loaded" : "none",
            s_ctx.nfc.amiibo_present ? ", on the reader" : "");
     printf("dropped msgs: %lu\n", (unsigned long)s_dropped);
+}
+
+void controller_get_info(controller_info_t *out)
+{
+    out->player_lights = s_ctx.player_lights;
+    out->vibration = s_ctx.vibration_enabled;
+    out->input_mode = s_ctx.input_mode;
+    out->amiibo_loaded = s_ctx.nfc.amiibo_loaded;
+    out->amiibo_present = s_ctx.nfc.amiibo_present;
 }

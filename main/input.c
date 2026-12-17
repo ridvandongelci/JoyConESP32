@@ -41,6 +41,10 @@ static struct {
 static bool s_stick_override[2];
 static uint16_t s_override_axes[4];
 
+static uint32_t s_remote_buttons;
+static uint16_t s_remote_axes[4];
+static int64_t s_remote_until_us;
+
 static adc_oneshot_unit_handle_t s_adc;
 static stick_axis_t s_axes[4] = {
     {.gpio = BOARD_STICK_LX_GPIO, .invert = BOARD_STICK_INVERT_LX},
@@ -226,9 +230,25 @@ void input_get(jc_input_t *out)
             s_pulses[i].buttons = 0;
         }
     }
+    bool remote = now < s_remote_until_us;
+    if (remote) {
+        b |= s_remote_buttons;
+    }
     out->buttons = b;
-    const uint16_t *l = s_stick_override[0] ? &s_override_axes[0] : &s_gpio_axes[0];
-    const uint16_t *r = s_stick_override[1] ? &s_override_axes[2] : &s_gpio_axes[2];
+    const uint16_t *l = &s_gpio_axes[0];
+    const uint16_t *r = &s_gpio_axes[2];
+    if (remote && (s_remote_axes[0] != JC_STICK_CENTER || s_remote_axes[1] != JC_STICK_CENTER)) {
+        l = &s_remote_axes[0];
+    }
+    if (remote && (s_remote_axes[2] != JC_STICK_CENTER || s_remote_axes[3] != JC_STICK_CENTER)) {
+        r = &s_remote_axes[2];
+    }
+    if (s_stick_override[0]) {
+        l = &s_override_axes[0];
+    }
+    if (s_stick_override[1]) {
+        r = &s_override_axes[2];
+    }
     out->lx = l[0];
     out->ly = l[1];
     out->rx = r[0];
@@ -272,24 +292,46 @@ void input_release(uint32_t buttons)
     portEXIT_CRITICAL(&s_lock);
 }
 
-static uint16_t percent_to_axis(int v)
+/* v in -scale..scale to the 12-bit stick range. */
+static uint16_t scale_to_axis(int v, int scale)
 {
-    if (v > 100) {
-        v = 100;
+    if (v > scale) {
+        v = scale;
     }
-    if (v < -100) {
-        v = -100;
+    if (v < -scale) {
+        v = -scale;
     }
-    return (uint16_t)(JC_STICK_CENTER + (v >= 0 ? v * (JC_STICK_MAX - JC_STICK_CENTER) / 100
-                                                : v * JC_STICK_CENTER / 100));
+    return (uint16_t)(JC_STICK_CENTER + (v >= 0 ? v * (JC_STICK_MAX - JC_STICK_CENTER) / scale
+                                                : v * JC_STICK_CENTER / scale));
+}
+
+void input_set_remote(uint32_t buttons, const int16_t axes[4])
+{
+    uint16_t a[4];
+    for (int i = 0; i < 4; i++) {
+        a[i] = scale_to_axis(axes[i], 1000);
+    }
+    int64_t until = esp_timer_get_time() + (int64_t)INPUT_REMOTE_TIMEOUT_MS * 1000;
+    portENTER_CRITICAL(&s_lock);
+    s_remote_buttons = buttons;
+    memcpy(s_remote_axes, a, sizeof(a));
+    s_remote_until_us = until;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+void input_clear_remote(void)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_remote_until_us = 0;
+    portEXIT_CRITICAL(&s_lock);
 }
 
 void input_set_stick(bool left, int x, int y)
 {
     int i = left ? 0 : 1;
     portENTER_CRITICAL(&s_lock);
-    s_override_axes[i * 2] = percent_to_axis(x);
-    s_override_axes[i * 2 + 1] = percent_to_axis(y);
+    s_override_axes[i * 2] = scale_to_axis(x, 100);
+    s_override_axes[i * 2 + 1] = scale_to_axis(y, 100);
     s_stick_override[i] = true;
     portEXIT_CRITICAL(&s_lock);
 }
