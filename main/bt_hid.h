@@ -21,6 +21,8 @@ typedef struct {
      * only valid during the call. */
     void (*output)(uint8_t report_id, const uint8_t *data, uint16_t len);
     void (*state_changed)(bt_hid_state_t state); /* optional */
+    /* Late delivery result of a report bt_hid_send() accepted. Optional. */
+    void (*report_result)(uint8_t report_id, bool ok);
 } bt_hid_callbacks_t;
 
 /* Brings up the controller + Bluedroid and registers the HID device.
@@ -41,3 +43,18 @@ bool bt_hid_send(uint8_t report_id, const uint8_t *data, uint16_t len);
 void bt_hid_start_pairing(void);
 
 bt_hid_state_t bt_hid_get_state(void);
+
+/* Asks the console, once, for a link schedule with more airtime (sniff
+ * 6.25..11.25 ms, 4 slots per anchor) after delay_ms. Used while it reads
+ * amiibo: its own game schedule is too slow for the large NFC reports. */
+void bt_hid_request_fast_link(uint32_t delay_ms);
+
+/* Report counters since boot, for debugging. */
+typedef struct {
+    uint32_t sent;      /* handed to Bluedroid */
+    uint32_t confirmed; /* sent over the air */
+    uint32_t failed;    /* Bluedroid refused or reported failure */
+    uint32_t congested; /* periodic reports skipped while the link was busy */
+    uint32_t outputs;   /* output reports received from the console */
+} bt_hid_stats_t;
+void bt_hid_get_stats(bt_hid_stats_t *out);

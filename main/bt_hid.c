@@ -21,6 +21,7 @@
 #include "esp_gap_bt_api.h"
 #include "esp_hidd_api.h"
 #include "esp_log.h"
+#include "esp_coexist.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -42,8 +43,13 @@ static const char *TAG = "bt_hid";
 /* Reports handed to Bluedroid that it has not confirmed yet. Above this,
  * periodic reports are dropped instead of piling up (e.g. in sniff mode). */
 #define MAX_IN_FLIGHT 6
+#define MAX_IN_FLIGHT_NFC 2
 #define STALL_RESET_US (500 * 1000)
 #define CONNECT_TIMEOUT_US (10 * 1000 * 1000)
+/* Reports failing back to back (~1 s at the 15 ms cadence) mean the HID
+ * channels died without Bluedroid reporting a disconnect. */
+#define FAIL_STREAK_LIMIT 60
+#define RECOVER_TIMEOUT_US (2 * 1000 * 1000)
 
 static bt_hid_callbacks_t s_cb;
 static uint8_t s_own_addr[6];
@@ -56,10 +62,46 @@ static volatile int64_t s_connecting_since;
 static volatile int s_in_flight;
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static volatile int64_t s_last_confirm_us;
+static bt_hid_stats_t s_stats;
+static volatile uint32_t s_fail_streak;
+static int64_t s_recover_since_us;
 
 static bool s_has_host;
 static esp_bd_addr_t s_host;
 static TimerHandle_t s_reconnect_timer;
+
+/* ------------------------------------------------------------------------ */
+/* Bluedroid internals: there is no public API to request sniff parameters.
+ * BTM_* must run on the Bluedroid (BTU) task, so requests go through an OSI
+ * alarm, which Bluedroid itself uses to run work on that task. */
+typedef struct {
+    uint16_t max;
+    uint16_t min;
+    uint16_t attempt;
+    uint16_t timeout;
+    uint8_t mode; /* tBTM_PM_MODE */
+} btm_pm_pwr_md_t;
+extern uint8_t BTM_PmRegister(uint8_t mask, uint8_t *p_pm_id, void *p_cb);
+extern uint8_t BTM_SetPowerMode(uint8_t pm_id, uint8_t *remote_bda, btm_pm_pwr_md_t *p_mode);
+typedef struct alarm_t osi_alarm_t;
+typedef struct osi_thread osi_thread_t;
+typedef void (*osi_alarm_callback_t)(void *data);
+extern osi_thread_t *btu_get_current_thread(void);
+extern osi_alarm_t *osi_alarm_new(const char *name, osi_alarm_callback_t cb, void *data,
+                                  osi_thread_t *post_task);
+extern int osi_alarm_set(osi_alarm_t *alarm, uint64_t timeout_ms);
+#define BTM_PM_REG_SET 1
+#define BTM_PM_MD_SNIFF 2
+/* Sniff every 6.25..11.25 ms with 4 receive slots per anchor: room for the
+ * 362-byte NFC reports. With the console's own game settings (15 ms, fewer
+ * slots) only ~9 of them get through per second and amiibo scans time out. */
+#define FAST_SNIFF_MAX 18
+#define FAST_SNIFF_MIN 10
+#define FAST_SNIFF_ATTEMPT 4
+#define FAST_SNIFF_TIMEOUT 1
+
+static osi_alarm_t *s_pm_alarm;
+static uint8_t s_pm_id = 0xFF;
 
 static esp_hidd_app_param_t s_app_param;
 static esp_hidd_qos_param_t s_qos;
@@ -168,7 +210,11 @@ static void gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
         break;
     }
     case ESP_BT_GAP_MODE_CHG_EVT:
-        ESP_LOGD(TAG, "power mode %d, interval %u", param->mode_chg.mode, param->mode_chg.interval);
+        ESP_LOGI(TAG, "link %s, interval %u slots (%lu us)",
+                 param->mode_chg.mode == ESP_BT_PM_MD_SNIFF ? "sniff"
+                 : param->mode_chg.mode == 0                ? "active"
+                                                            : "other",
+                 param->mode_chg.interval, (unsigned long)param->mode_chg.interval * 625);
         break;
     default:
         break;
@@ -182,6 +228,11 @@ static void on_link_up(const uint8_t *bda)
     s_connected = true;
     s_connecting = false;
     s_in_flight = 0;
+    s_fail_streak = 0;
+    s_recover_since_us = 0;
+    /* Ask the Wi-Fi/Bluetooth radio scheduler for steady Bluetooth airtime
+     * (the same hint audio streaming uses): reports go out every 15 ms. */
+    esp_coex_status_bit_set(ESP_COEX_ST_TYPE_BT, ESP_COEX_BT_ST_A2DP_STREAMING);
     if (!s_has_host || memcmp(s_host, bda, sizeof(esp_bd_addr_t)) != 0) {
         memcpy(s_host, bda, sizeof(esp_bd_addr_t));
         s_has_host = true;
@@ -200,6 +251,9 @@ static void on_link_down(void)
     s_connected = false;
     s_connecting = false;
     s_in_flight = 0;
+    s_fail_streak = 0;
+    s_recover_since_us = 0;
+    esp_coex_status_bit_clear(ESP_COEX_ST_TYPE_BT, ESP_COEX_BT_ST_A2DP_STREAMING);
     if (was_connected) {
         ESP_LOGI(TAG, "disconnected");
         if (s_cb.disconnected) {
@@ -266,14 +320,27 @@ static void hidd_cb(esp_hidd_cb_event_t event, esp_hidd_cb_param_t *param)
             s_in_flight--;
         }
         s_last_confirm_us = esp_timer_get_time();
+        if (param->send_report.status == ESP_HIDD_SUCCESS) {
+            s_stats.confirmed++;
+            s_fail_streak = 0;
+        } else {
+            s_stats.failed++;
+            s_fail_streak++;
+        }
         portEXIT_CRITICAL(&s_lock);
-        if (param->send_report.status != ESP_HIDD_SUCCESS) {
-            ESP_LOGD(TAG, "report 0x%02x not sent, reason %d", param->send_report.report_id,
-                     param->send_report.reason);
+        if (s_cb.report_result) {
+            s_cb.report_result(param->send_report.report_id,
+                               param->send_report.status == ESP_HIDD_SUCCESS);
+        }
+        if (param->send_report.status != ESP_HIDD_SUCCESS && s_stats.failed % 100 == 1) {
+            ESP_LOGW(TAG, "report 0x%02x not sent (status %d, reason %d), %lu failed so far",
+                     param->send_report.report_id, param->send_report.status,
+                     param->send_report.reason, (unsigned long)s_stats.failed);
         }
         break;
 
     case ESP_HIDD_INTR_DATA_EVT:
+        s_stats.outputs++;
         if (s_cb.output) {
             s_cb.output(param->intr_data.report_id, param->intr_data.data, param->intr_data.len);
         }
@@ -379,6 +446,19 @@ bool bt_hid_send(uint8_t report_id, const uint8_t *data, uint16_t len)
     if (!s_connected) {
         return false;
     }
+    if (s_fail_streak >= FAIL_STREAK_LIMIT) {
+        int64_t t = esp_timer_get_time();
+        if (s_recover_since_us == 0) {
+            ESP_LOGW(TAG, "%lu reports failed in a row: link is dead, reconnecting",
+                     (unsigned long)s_fail_streak);
+            s_recover_since_us = t;
+            esp_bt_hid_device_disconnect();
+        } else if (t - s_recover_since_us > RECOVER_TIMEOUT_US) {
+            ESP_LOGW(TAG, "no disconnect confirmation, dropping the link");
+            on_link_down(); /* resets the streak, the reconnect timer takes over */
+        }
+        return false;
+    }
     /* Count before handing over: the confirmation can arrive before
      * esp_bt_hid_device_send_report() returns. */
     int64_t now = esp_timer_get_time();
@@ -389,9 +469,14 @@ bool bt_hid_send(uint8_t report_id, const uint8_t *data, uint16_t len)
     if (s_in_flight == 0) {
         s_last_confirm_us = now;
     }
-    bool congested = s_in_flight >= MAX_IN_FLIGHT;
+    /* 0x31 reports are 362 bytes; in the Switch's 15 ms sniff interval only a
+     * couple fit, and queueing more just makes L2CAP fail them. */
+    bool congested = s_in_flight >= (report_id == JC_IN_NFC_IR ? MAX_IN_FLIGHT_NFC : MAX_IN_FLIGHT);
     if (!congested || report_id == JC_IN_SUBCMD_REPLY) {
         s_in_flight++;
+        s_stats.sent++;
+    } else {
+        s_stats.congested++;
     }
     portEXIT_CRITICAL(&s_lock);
     if (congested && report_id != JC_IN_SUBCMD_REPLY) {
@@ -403,10 +488,52 @@ bool bt_hid_send(uint8_t report_id, const uint8_t *data, uint16_t len)
         if (s_in_flight > 0) {
             s_in_flight--;
         }
+        s_stats.failed++;
+        s_fail_streak++;
         portEXIT_CRITICAL(&s_lock);
         return false;
     }
     return true;
+}
+
+static void pm_alarm_cb(void *arg) /* Bluedroid (BTU) task */
+{
+    (void)arg;
+    if (!s_connected) {
+        return;
+    }
+    if (s_pm_id == 0xFF && BTM_PmRegister(BTM_PM_REG_SET, &s_pm_id, NULL) != 0) {
+        ESP_LOGW(TAG, "power manager registration failed");
+        s_pm_id = 0xFF;
+        return;
+    }
+    btm_pm_pwr_md_t md = {
+        .max = FAST_SNIFF_MAX,
+        .min = FAST_SNIFF_MIN,
+        .attempt = FAST_SNIFF_ATTEMPT,
+        .timeout = FAST_SNIFF_TIMEOUT,
+        .mode = BTM_PM_MD_SNIFF,
+    };
+    uint8_t st = BTM_SetPowerMode(s_pm_id, s_host, &md);
+    ESP_LOGI(TAG, "requested fast sniff (%u..%u slots, %u attempts): status %u", FAST_SNIFF_MIN,
+             FAST_SNIFF_MAX, FAST_SNIFF_ATTEMPT, st);
+}
+
+void bt_hid_request_fast_link(uint32_t delay_ms)
+{
+    if (!s_pm_alarm) {
+        s_pm_alarm = osi_alarm_new("jc_pm", pm_alarm_cb, NULL, btu_get_current_thread());
+    }
+    if (s_pm_alarm) {
+        osi_alarm_set(s_pm_alarm, delay_ms ? delay_ms : 1);
+    }
+}
+
+void bt_hid_get_stats(bt_hid_stats_t *out)
+{
+    portENTER_CRITICAL(&s_lock);
+    *out = s_stats;
+    portEXIT_CRITICAL(&s_lock);
 }
 
 void bt_hid_start_pairing(void)

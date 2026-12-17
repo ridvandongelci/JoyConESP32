@@ -27,7 +27,7 @@
 static const char *TAG = "controller";
 
 #define OUTPUT_MAX 64
-#define QUEUE_LEN 16
+#define QUEUE_LEN 32
 #define AMIIBO_KEY "amiibo"
 
 typedef enum {
@@ -37,6 +37,7 @@ typedef enum {
     MSG_AMIIBO_LOAD,
     MSG_AMIIBO_PRESENT,
     MSG_AMIIBO_CLEAR,
+    MSG_REPORT_RESULT,
 } msg_type_t;
 
 typedef struct {
@@ -142,6 +143,15 @@ static void bt_output(uint8_t report_id, const uint8_t *data, uint16_t len)
     post(&m);
 }
 
+static void bt_report_result(uint8_t report_id, bool ok)
+{
+    if (report_id != JC_IN_FULL && report_id != JC_IN_NFC_IR) {
+        return;
+    }
+    msg_t m = {.type = MSG_REPORT_RESULT, .report_id = report_id, .len = ok ? 1 : 0};
+    post(&m);
+}
+
 static void bt_state(bt_hid_state_t state)
 {
     outputs_set_status(state);
@@ -176,6 +186,9 @@ static void handle(const msg_t *m)
             ESP_LOGI(TAG, "amiibo %s", m->len ? "on the reader" : "removed");
         }
         break;
+    case MSG_REPORT_RESULT:
+        jc_on_report_result(&s_ctx, m->report_id, m->len != 0);
+        break;
     case MSG_AMIIBO_CLEAR:
         jc_amiibo_clear(&s_ctx);
         storage_erase(AMIIBO_KEY);
@@ -188,10 +201,18 @@ static void controller_task(void *arg)
 {
     (void)arg;
     msg_t m;
+    uint8_t last_mode = 0;
     for (;;) {
         uint32_t wait = jc_poll(&s_ctx, now_ms());
         if (xQueueReceive(s_queue, &m, pdMS_TO_TICKS(wait)) == pdTRUE) {
             handle(&m);
+        }
+        if (s_ctx.input_mode != last_mode) {
+            last_mode = s_ctx.input_mode;
+            if (last_mode == JC_IN_NFC_IR) {
+                /* after the console has finished its own link change */
+                bt_hid_request_fast_link(300);
+            }
         }
     }
 }
@@ -206,6 +227,7 @@ void controller_start(jc_type_t type)
         .disconnected = bt_disconnected,
         .output = bt_output,
         .state_changed = bt_state,
+        .report_result = bt_report_result,
     };
     /* Brings up Bluetooth and fixes our address, which jc_init needs. The
      * callbacks only post to the queue, so events wait for the task. */
@@ -290,11 +312,27 @@ void controller_print_status(void)
     printf("bluetooth:   %s\n", st <= BT_HID_STATE_CONNECTED ? states[st] : "?");
     printf("report mode: 0x%02x\n", s_ctx.input_mode);
     printf("player LEDs: 0x%02x\n", s_ctx.player_lights);
+    printf("pacing:      every %lu ms%s\n",
+           (unsigned long)(s_ctx.report_interval_ms + s_ctx.pace_extra_ms),
+           s_ctx.pace_extra_ms ? " (slowed down: link congested)" : "");
     printf("IMU mode:    %d, vibration: %s\n", (int)s_ctx.imu_mode,
            s_ctx.vibration_enabled ? "on" : "off");
     printf("amiibo:      %s%s\n", s_ctx.nfc.amiibo_loaded ? "loaded" : "none",
            s_ctx.nfc.amiibo_present ? ", on the reader" : "");
     printf("dropped msgs: %lu\n", (unsigned long)s_dropped);
+
+    bt_hid_stats_t bs;
+    bt_hid_get_stats(&bs);
+    printf("reports:     sent %lu, confirmed %lu, failed %lu, skipped (busy) %lu; "
+           "from Switch %lu\n",
+           (unsigned long)bs.sent, (unsigned long)bs.confirmed, (unsigned long)bs.failed,
+           (unsigned long)bs.congested, (unsigned long)bs.outputs);
+    jc_input_t in;
+    input_get(&in);
+    printf("input now:   buttons 0x%06lx, L %u/%u, R %u/%u\n", (unsigned long)in.buttons, in.lx,
+           in.ly, in.rx, in.ry);
+    printf("NFC:         MCU state %d, action %d\n", (int)s_ctx.nfc.mcu_state,
+           (int)s_ctx.nfc.action);
 }
 
 void controller_get_info(controller_info_t *out)

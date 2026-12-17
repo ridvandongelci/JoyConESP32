@@ -11,6 +11,7 @@
  *   wifi                 show Wi-Fi details and the controller page address
  *   wifi <ssid> [pass]   also join a home network (no spaces; reboots)
  *   wifi forget          stop joining the home network (reboots)
+ *   wifi off|on          stop / restart Wi-Fi until the next boot (testing)
  *   status, reboot, help
  */
 #include "console.h"
@@ -62,7 +63,7 @@ static void help(void)
            "  amiibo load <hex> | amiibo tap | amiibo remove | amiibo clear\n"
            "  pair                          forget console, enter pairing mode\n"
            "  type <pro|left|right>         change controller type (reboots, re-pair)\n"
-           "  wifi | wifi <ssid> [password] | wifi forget\n"
+           "  wifi | wifi <ssid> [password] | wifi forget | wifi off | wifi on\n"
            "  status | reboot | help\n"
            "buttons: a b x y l r zl zr minus plus home capture lstick rstick\n"
            "         up down left right sl sr (lsl lsr rsl rsr)\n");
@@ -215,9 +216,13 @@ static void execute(char *line)
             web_print_status();
         } else if (!strcasecmp(a1, "forget")) {
             web_set_home_wifi(NULL, NULL);
+        } else if (!strcasecmp(a1, "off") || !strcasecmp(a1, "on")) {
+            web_radio(!strcasecmp(a1, "on"));
         } else {
             web_set_home_wifi(a1, pass);
         }
+    } else if (!strcasecmp(cmd, "fastlink")) {
+        bt_hid_request_fast_link(0); /* testing: ask for the faster link schedule now */
     } else if (!strcasecmp(cmd, "status")) {
         controller_print_status();
         web_print_status();

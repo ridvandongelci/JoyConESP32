@@ -28,5 +28,8 @@ void web_set_rumble(float amplitude);
 /* Saves the home network (ssid NULL forgets it) and reboots. */
 void web_set_home_wifi(const char *ssid, const char *password);
 
+/* Stops / restarts Wi-Fi until the next boot (for testing radio sharing). */
+void web_radio(bool on);
+
 /* Prints the network names, password and page addresses. */
 void web_print_status(void);

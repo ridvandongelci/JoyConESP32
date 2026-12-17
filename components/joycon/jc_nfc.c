@@ -202,6 +202,15 @@ void jc_nfc_handle_mcu_request(jc_ctx_t *ctx, const uint8_t *d, uint16_t len)
     const uint8_t sub = d[9];
     const uint8_t cmd = d[10];
 
+    /* Log each change in what the console asks for (it repeats requests). */
+    static uint8_t last_sub = 0xFF, last_cmd = 0xFF;
+    if (sub != last_sub || cmd != last_cmd) {
+        JC_LOGI("MCU request %02x %02x (action %d, mcu %d, tag %s)", sub, cmd, (int)n->action,
+                (int)n->mcu_state, tag_available(ctx) ? "on reader" : "off");
+        last_sub = sub;
+        last_cmd = cmd;
+    }
+
     if (n->action == JC_NFC_READ_TAG || n->action == JC_NFC_READ_TAG_2) {
         return; /* finish streaming the tag first */
     }

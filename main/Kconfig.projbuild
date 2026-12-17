@@ -105,6 +105,15 @@ menu "JoyConESP"
                 Used while not joined to a home network (then the home
                 network's channel is used).
 
+        config JC_WIFI_AP_OFF_ON_HOME
+            bool "Turn the own network off while joined to the home network"
+            depends on JC_WEB_ENABLED
+            default y
+            help
+                A running access point keeps the radio listening, which takes
+                airtime from Bluetooth (amiibo reports are large). The own
+                network comes back whenever the home network is lost.
+
         config JC_WEB_HOSTNAME
             string "mDNS host name (<name>.local on the home network)"
             depends on JC_WEB_ENABLED

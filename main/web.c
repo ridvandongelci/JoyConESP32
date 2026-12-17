@@ -70,9 +70,12 @@ static uint32_t s_ap_ip_addr;
 static char s_home_ssid[33];
 static char s_home_ip[16];
 static volatile bool s_home_connected;
+static volatile bool s_ap_on = true;
 static uint32_t s_reconnect_ms = RECONNECT_MIN_MS;
 static esp_timer_handle_t s_reconnect_timer;
 
+static uint32_t s_input_frames;
+static int64_t s_last_input_us;
 static volatile uint8_t s_rumble;
 static volatile bool s_rumble_pending;
 
@@ -243,8 +246,9 @@ static size_t build_status(char *buf, size_t size)
         !info.amiibo_loaded ? "none" : info.amiibo_present ? "present" : "loaded",
         (unsigned long)esp_get_free_heap_size());
     n = json_str(buf, n, size, s_ap_ssid);
-    n += (size_t)snprintf(&buf[n], size - n, ",\"apIp\":\"%s\",\"host\":\"%s.local\",\"home\":",
-                          s_ap_ip, CONFIG_JC_WEB_HOSTNAME);
+    n += (size_t)snprintf(&buf[n], size - n,
+                          ",\"apOn\":%s,\"apIp\":\"%s\",\"host\":\"%s.local\",\"home\":",
+                          s_ap_on ? "true" : "false", s_ap_ip, CONFIG_JC_WEB_HOSTNAME);
     n = json_str(buf, n, size, s_home_ssid);
     n += (size_t)snprintf(&buf[n], size - n, ",\"homeIp\":\"%s\"}",
                           s_home_connected ? s_home_ip : "");
@@ -365,6 +369,8 @@ static esp_err_t ws_handler(httpd_req_t *req)
                 c->axes[i] = (int16_t)(buf[5 + i * 2] | buf[6 + i * 2] << 8);
             }
             c->updated_us = esp_timer_get_time();
+            s_input_frames++;
+            s_last_input_us = c->updated_us;
             merge_inputs();
         }
     } else if (f.type == HTTPD_WS_TYPE_TEXT) {
@@ -598,6 +604,11 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
                      e->reason, (unsigned long)(s_reconnect_ms / 1000));
         }
         s_home_connected = false;
+        if (!s_ap_on) {
+            esp_wifi_set_mode(WIFI_MODE_APSTA); /* page reachable again at our own address */
+            s_ap_on = true;
+            ESP_LOGI(TAG, "own network \"%s\" back on", s_ap_ssid);
+        }
         /* Back off: every scan takes radio time away from Bluetooth. */
         esp_timer_start_once(s_reconnect_timer, (uint64_t)s_reconnect_ms * 1000);
         s_reconnect_ms = s_reconnect_ms * 2 > RECONNECT_MAX_MS ? RECONNECT_MAX_MS
@@ -609,6 +620,12 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         s_reconnect_ms = RECONNECT_MIN_MS;
         ESP_LOGI(TAG, "joined \"%s\": controller page at http://%s/ or http://%s.local/",
                  s_home_ssid, s_home_ip, CONFIG_JC_WEB_HOSTNAME);
+#if CONFIG_JC_WIFI_AP_OFF_ON_HOME
+        if (s_ap_on && esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK) {
+            s_ap_on = false; /* leave the radio to Bluetooth */
+            ESP_LOGI(TAG, "own network off while on the home network");
+        }
+#endif
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
         ESP_LOGI(TAG, "phone joined %s", s_ap_ssid);
     }
@@ -747,10 +764,21 @@ void web_set_home_wifi(const char *ssid, const char *password)
     restart_soon();
 }
 
+void web_radio(bool on)
+{
+    esp_err_t err = on ? esp_wifi_start() : esp_wifi_stop();
+    if (!on) {
+        s_home_connected = false;
+    }
+    printf("wifi %s: %s\n", on ? "started" : "stopped (until 'wifi on' or a restart)",
+           esp_err_to_name(err));
+}
+
 void web_print_status(void)
 {
-    printf("wifi:        network \"%s\", password \"%s\"\n", s_ap_ssid,
-           strlen(CONFIG_JC_WIFI_AP_PASSWORD) >= 8 ? CONFIG_JC_WIFI_AP_PASSWORD : "");
+    printf("wifi:        network \"%s\", password \"%s\"%s\n", s_ap_ssid,
+           strlen(CONFIG_JC_WIFI_AP_PASSWORD) >= 8 ? CONFIG_JC_WIFI_AP_PASSWORD : "",
+           s_ap_on ? "" : " (off while on the home network)");
     printf("             controller page: http://%s/\n", s_ap_ip);
     if (s_home_ssid[0]) {
         if (s_home_connected) {
@@ -762,6 +790,13 @@ void web_print_status(void)
     } else {
         printf("home wifi:   not set (wifi <ssid> <password>)\n");
     }
+    int pages = 0;
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        pages += s_clients[i].fd >= 0;
+    }
+    printf("page input:  %d page(s) open, %lu frames, last %lld ms ago\n", pages,
+           (unsigned long)s_input_frames,
+           s_last_input_us ? (long long)((esp_timer_get_time() - s_last_input_us) / 1000) : -1LL);
 }
 
 #else /* !CONFIG_JC_WEB_ENABLED */
@@ -775,5 +810,6 @@ void web_set_home_wifi(const char *ssid, const char *password)
     printf("web controller disabled in menuconfig\n");
 }
 void web_print_status(void) {}
+void web_radio(bool on) { (void)on; }
 
 #endif

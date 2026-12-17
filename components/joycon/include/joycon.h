@@ -169,6 +169,17 @@ typedef struct {
     uint8_t amiibo[JC_AMIIBO_SIZE];
 } jc_nfc_t;
 
+/* NFC state machine fields that building a 0x31 report advances. Kept for
+ * the report in flight so a step the radio fails to deliver is repeated. */
+typedef struct {
+    jc_nfc_action_t action;
+    bool first_poll_sent;
+    int remove_frames;
+    uint32_t auto_move_at_ms;
+    bool last_write_packet;
+    uint8_t ack_seq;
+} jc_nfc_step_t;
+
 /* Controller context. Treat as opaque; allocate statically. */
 typedef struct {
     jc_type_t type;
@@ -198,6 +209,13 @@ typedef struct {
     uint8_t spi_shipment;
 
     jc_nfc_t nfc;
+    uint8_t pace_extra_ms;          /* added to the report interval while the link lags */
+    uint8_t pace_skip;              /* due reports to skip so a backlog drains */
+    uint16_t pace_ok_streak;
+    bool nfc_in_flight;             /* a 0x31 report awaits jc_on_report_result() */
+    uint32_t nfc_sent_ms;
+    jc_nfc_step_t nfc_before;       /* state before that report was built */
+    jc_nfc_step_t nfc_after;        /* state right after */
     jc_input_t input;               /* snapshot used for the report being built */
     uint8_t report[JC_NFC_REPORT_LEN];
 } jc_ctx_t;
@@ -219,6 +237,12 @@ void jc_load_user_spi(jc_ctx_t *ctx, const uint8_t *data, size_t len);
 /* HID link state. */
 void jc_on_connected(jc_ctx_t *ctx, uint32_t now_ms);
 void jc_on_disconnected(jc_ctx_t *ctx);
+
+/* Delivery result of an input report handed to send_report earlier, when the
+ * transport learns it later (Bluedroid fails reports asynchronously while the
+ * link is congested). Optional. For 0x30/0x31 it adapts the report rate to
+ * what the link carries, and a lost 0x31 report's NFC step is repeated. */
+void jc_on_report_result(jc_ctx_t *ctx, uint8_t report_id, bool ok);
 
 /* An output report arrived from the console. `data` excludes the report id. */
 void jc_handle_output(jc_ctx_t *ctx, uint8_t report_id, const uint8_t *data, uint16_t len,

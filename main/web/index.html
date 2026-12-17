@@ -163,7 +163,7 @@ code{background:#121418;border:1px solid var(--edge);border-radius:6px;padding:1
       <button class="pb pri" id="saveWifi">Join this network</button>
       <button class="pb danger" id="forgetWifi">Forget home network</button>
     </div>
-    <p class="note">The ESP32 restarts and keeps its own network too. Controls respond fastest over the ESP32's own network.</p>
+    <p class="note">The ESP32 restarts and joins it. Its own network turns off while it's connected and comes back if the home network is lost.</p>
     <p class="note" id="foot"></p>
   </div>
 </div>
@@ -359,7 +359,8 @@ function render() {
   if (status.bt !== "connected" || !status.vib) setRumble(0);
   $$("#typeSeg button").forEach(b => b.classList.toggle("sel", b.dataset.t === ctype));
   $("#ctlInfo").textContent = `Emulating a ${status.typeName}. Bluetooth: ${txt.toLowerCase()}.` + (status.bt === "connected" ? ` Game rumble ${status.vib ? "on" : "off"}.` : "");
-  $("#apInfo").innerHTML = `Its own network: <b></b>, page at <code>http://${status.apIp}</code>`;
+  $("#apInfo").innerHTML = status.apOn ? `Its own network: <b></b>, page at <code>http://${status.apIp}</code>`
+    : `Its own network <b></b> is off while it's on the home network (it comes back if that connection drops).`;
   $("#apInfo b").textContent = status.ap;
   const home = $("#homeInfo");
   if (!status.home) home.textContent = "Not joined to a home network.";

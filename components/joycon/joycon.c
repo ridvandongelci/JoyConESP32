@@ -282,6 +282,32 @@ static void send_simple_report(jc_ctx_t *c)
     send(c, JC_IN_SIMPLE, JC_SIMPLE_REPORT_LEN);
 }
 
+#define NFC_RESULT_TIMEOUT_MS 100
+#define PACE_SKIP_ON_FAIL 2
+#define PACE_MAX_EXTRA_MS 15
+#define PACE_RECOVER_AFTER 50
+
+static void nfc_save(const jc_ctx_t *c, jc_nfc_step_t *s)
+{
+    memset(s, 0, sizeof(*s)); /* padding too: steps are compared with memcmp */
+    s->action = c->nfc.action;
+    s->first_poll_sent = c->nfc.first_poll_sent;
+    s->remove_frames = c->nfc.remove_frames;
+    s->auto_move_at_ms = c->nfc.auto_move_at_ms;
+    s->last_write_packet = c->nfc.last_write_packet;
+    s->ack_seq = c->nfc.ack_seq;
+}
+
+static void nfc_restore(jc_ctx_t *c, const jc_nfc_step_t *s)
+{
+    c->nfc.action = s->action;
+    c->nfc.first_poll_sent = s->first_poll_sent;
+    c->nfc.remove_frames = s->remove_frames;
+    c->nfc.auto_move_at_ms = s->auto_move_at_ms;
+    c->nfc.last_write_packet = s->last_write_packet;
+    c->nfc.ack_seq = s->ack_seq;
+}
+
 static void send_full_report(jc_ctx_t *c, uint32_t now)
 {
     const bool nfc = c->input_mode == JC_IN_NFC_IR;
@@ -293,10 +319,74 @@ static void send_full_report(jc_ctx_t *c, uint32_t now)
     memset(c->report, 0, len);
     fill_standard_header(c, c->report);
     jc_imu_fill(c, &c->report[12], dt, now);
-    if (nfc) {
-        jc_nfc_fill_report(c, c->report, now);
+    if (!nfc) {
+        send(c, JC_IN_FULL, len);
+        return;
     }
-    send(c, nfc ? JC_IN_NFC_IR : JC_IN_FULL, len);
+
+    /* Building the MCU section advances the NFC state machine (status ->
+     * polling -> tag data part 1 -> part 2 ...). If the report doesn't reach
+     * the console, it never sees that step: roll back and repeat it. Keep one
+     * NFC report in flight so a late failure can be undone in order. */
+    if (c->nfc_in_flight) {
+        if (now - c->nfc_sent_ms < NFC_RESULT_TIMEOUT_MS) {
+            return; /* wait for the previous step's result */
+        }
+        c->nfc_in_flight = false; /* no result: assume it went out */
+    }
+    jc_nfc_step_t before;
+    nfc_save(c, &before);
+    jc_nfc_fill_report(c, c->report, now);
+    if (!send(c, JC_IN_NFC_IR, len)) {
+        nfc_restore(c, &before);
+        return;
+    }
+    c->nfc_in_flight = true;
+    c->nfc_sent_ms = now;
+    c->nfc_before = before;
+    nfc_save(c, &c->nfc_after);
+}
+
+void jc_on_report_result(jc_ctx_t *ctx, uint8_t report_id, bool ok)
+{
+    if (report_id != JC_IN_FULL && report_id != JC_IN_NFC_IR) {
+        return;
+    }
+    /* A failure means the send queue is full: the console polls us less often
+     * than we report (in games it gives each controller one slot every 15 ms,
+     * and slots get lost). Let the queue drain and slow down a little; speed
+     * up again while everything gets through. A short queue is also what
+     * keeps input lag low. */
+    if (report_id != JC_IN_FULL) {
+        /* NFC mode: the console needs MCU answers quickly; lost steps are
+         * repeated below instead of slowing down. */
+    } else if (!ok) {
+        ctx->pace_ok_streak = 0;
+        ctx->pace_skip = PACE_SKIP_ON_FAIL;
+        if (ctx->pace_extra_ms < PACE_MAX_EXTRA_MS) {
+            ctx->pace_extra_ms++;
+        }
+    } else if (++ctx->pace_ok_streak >= PACE_RECOVER_AFTER) {
+        ctx->pace_ok_streak = 0;
+        if (ctx->pace_extra_ms > 0) {
+            ctx->pace_extra_ms--;
+        }
+    }
+
+    if (report_id != JC_IN_NFC_IR || !ctx->nfc_in_flight) {
+        return;
+    }
+    ctx->nfc_in_flight = false;
+    if (ok) {
+        return;
+    }
+    /* Undo the lost step, unless the console has moved the state machine on
+     * since (a new command): then its request wins. */
+    jc_nfc_step_t now;
+    nfc_save(ctx, &now);
+    if (memcmp(&now, &ctx->nfc_after, sizeof(now)) == 0) {
+        nfc_restore(ctx, &ctx->nfc_before);
+    }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -337,6 +427,7 @@ static void handle_rumble(jc_ctx_t *c, const uint8_t *d, uint16_t len)
 static void set_input_mode(jc_ctx_t *c, uint8_t mode)
 {
     c->input_mode = mode;
+    c->nfc_in_flight = false;
     if (mode != JC_IN_NFC_IR) {
         c->nfc.mcu_state = JC_MCU_NOT_INITIALIZED;
         c->nfc.action = JC_NFC_NONE;
@@ -472,6 +563,7 @@ static void handle_subcommand(jc_ctx_t *c, const uint8_t *d, uint16_t len, uint3
         r[12] = 0xA0;
         jc_nfc_fill_mcu_status(c, out);
         uint8_t mcu_cmd = ARG(0), mcu_sub = ARG(1), mode = ARG(2);
+        JC_LOGI("MCU config %02x %02x mode %u", mcu_cmd, mcu_sub, mode);
         if (mcu_cmd == 0x21 && mcu_sub == 0x00) {
             if (mode == 0x00) {
                 c->nfc.mcu_state = JC_MCU_STANDBY;
@@ -488,6 +580,7 @@ static void handle_subcommand(jc_ctx_t *c, const uint8_t *d, uint16_t len, uint3
     }
 
     case 0x22: /* set NFC/IR MCU state */
+        JC_LOGI("MCU state set %u", ARG(0));
         if (ARG(0) == 0x00) {
             c->nfc.mcu_state = JC_MCU_STANDBY;
         } else if (ARG(0) == 0x01) {
@@ -635,6 +728,10 @@ void jc_on_disconnected(jc_ctx_t *ctx)
     ctx->connected = false;
     ctx->input_mode = JC_IN_SIMPLE;
     ctx->handshake_left = 0;
+    ctx->nfc_in_flight = false;
+    ctx->pace_extra_ms = 0;
+    ctx->pace_skip = 0;
+    ctx->pace_ok_streak = 0;
     if (ctx->last_rumble != 0.0f && ctx->cb.rumble) {
         ctx->cb.rumble(ctx->cb.user, 0.0f);
     }
@@ -659,11 +756,17 @@ uint32_t jc_poll(jc_ctx_t *ctx, uint32_t now_ms)
 
     if (jc_time_reached(now_ms, ctx->next_report_ms)) {
         if (in_full_mode(ctx)) {
-            send_full_report(ctx, now_ms);
-            ctx->next_report_ms += ctx->report_interval_ms;
+            const bool paced = ctx->input_mode == JC_IN_FULL;
+            const uint32_t extra = paced ? ctx->pace_extra_ms : 0;
+            if (paced && ctx->pace_skip > 0) {
+                ctx->pace_skip--; /* let queued reports drain */
+            } else {
+                send_full_report(ctx, now_ms);
+            }
+            ctx->next_report_ms += ctx->report_interval_ms + extra;
             /* fell behind (e.g. link congestion): don't burst to catch up */
             if (jc_time_reached(now_ms, ctx->next_report_ms)) {
-                ctx->next_report_ms = now_ms + ctx->report_interval_ms;
+                ctx->next_report_ms = now_ms + ctx->report_interval_ms + extra;
             }
         } else if (ctx->handshake_left > 0) {
             send_simple_report(ctx);

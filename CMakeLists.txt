@@ -7,4 +7,12 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # on the wire, so raise the limit for every component (including bt).
 idf_build_set_property(COMPILE_OPTIONS "-DHID_DEV_MTU_SIZE=512" APPEND)
 
+# Bluedroid's power manager puts the HID device link into sniff mode itself:
+# right away whenever the link becomes "busy" (every report) and after 5 s
+# idle. The Switch manages sniff mode for its controllers, and when it takes
+# the link out of sniff (leaving Change Grip/Order, starting an NFC scan) the
+# competing request makes it drop the controller. Leave sniff to the Switch.
+idf_build_set_property(COMPILE_OPTIONS "-DBTA_DM_PM_SNIFF_HD_ACTIVE_IDX=BTA_DM_PM_NO_ACTION" APPEND)
+idf_build_set_property(COMPILE_OPTIONS "-DBTA_DM_PM_SNIFF_HD_IDLE_IDX=BTA_DM_PM_NO_ACTION" APPEND)
+
 project(joycon_esp)
