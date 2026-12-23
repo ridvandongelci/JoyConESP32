@@ -1,0 +1,489 @@
+<pages:PageBase x:Class="JoyConEsp.Companion.App.Views.Pages.DevicePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:pages="clr-namespace:JoyConEsp.Companion.App.Views.Pages"
+                xmlns:vm="clr-namespace:JoyConEsp.Companion.App.ViewModels"
+                xmlns:controls="clr-namespace:JoyConEsp.Companion.App.Views.Controls"
+                mc:Ignorable="d"
+                d:DataContext="{d:DesignInstance Type=vm:DeviceViewModel}"
+                d:DesignWidth="1000" d:DesignHeight="1600"
+                Title="Device"
+                ScrollViewer.CanContentScroll="True">
+    <pages:PageBase.Resources>
+        <Style x:Key="InfoLabel" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+            <Setter Property="Margin" Value="0,4,16,4" />
+        </Style>
+        <Style x:Key="InfoValue" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="HexBox" TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
+            <Setter Property="Width" Value="110" />
+            <Setter Property="FontFamily" Value="Consolas" />
+            <Setter Property="ClearButtonEnabled" Value="False" />
+        </Style>
+    </pages:PageBase.Resources>
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+    <StackPanel>
+        <Grid>
+            <StackPanel>
+                <TextBlock Text="Device" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding Status.StateMessage}" Style="{StaticResource PageSubtitle}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <ui:Button Content="Copy details" Icon="{ui:SymbolIcon Copy24}" Margin="0,0,8,0" Command="{Binding CopyBoardInfoCommand}" />
+                <ui:Button Content="Set up a dongle" Icon="{ui:SymbolIcon Add24}" Command="{Binding SetUpDongleCommand}"
+                           ToolTip="Run setup again to choose or prepare a different board" />
+            </StackPanel>
+        </Grid>
+
+        <!-- No board -->
+        <Border Style="{StaticResource BannerWarn}" Visibility="{Binding HasDevice, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+            <Grid>
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="PlugDisconnected24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Your board isn't plugged in" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="Plug it into a USB port with a data cable. It connects by itself — even on a different USB port." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                </StackPanel>
+                <ui:Button Content="Run setup" HorizontalAlignment="Right" Command="{Binding SetUpDongleCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- Driver problem -->
+        <Border Style="{StaticResource BannerError}" Visibility="{Binding DriverUrl, Converter={StaticResource VisibleWhen}}">
+            <Grid>
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="Warning24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="The USB driver for this board isn't working" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="Install the driver from the chip maker, then unplug and replug the board." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                </StackPanel>
+                <ui:Button Content="Get the driver" Icon="{ui:SymbolIcon Open24}" HorizontalAlignment="Right" Command="{Binding OpenDriverPageCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- Install progress -->
+        <Border Style="{StaticResource Surface}" Margin="0,0,0,16" Padding="20"
+                Visibility="{Binding Installer.IsInstalling, Converter={StaticResource VisibleWhen}}">
+            <StackPanel>
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Installer.StageText}" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="{Binding Installer.DetailText}" Style="{StaticResource Caption}" />
+                    </StackPanel>
+                    <ui:Button Content="Cancel" HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding CancelInstallCommand}" />
+                </Grid>
+                <ProgressBar Value="{Binding Installer.Fraction, Mode=OneWay}" Maximum="1" Height="6" Margin="0,12,0,8" />
+                <TextBlock Style="{StaticResource Caption}" Text="Keep the board plugged in. If anything goes wrong, you can always install again." />
+            </StackPanel>
+        </Border>
+
+        <!-- Install result -->
+        <Border Margin="0,0,0,16" Visibility="{Binding ShowInstallResult, Converter={StaticResource VisibleWhen}}">
+            <StackPanel>
+                <Border Style="{StaticResource BannerOk}" Visibility="{Binding Installer.Succeeded, Converter={StaticResource VisibleWhen}}">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{StaticResource StatusOkBrush}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Installer.StageText}" Style="{StaticResource CardTitle}" />
+                                <TextBlock Text="{Binding Installer.DetailText}" Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <ui:Button Content="OK" HorizontalAlignment="Right" Command="{Binding DismissInstallResultCommand}" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource BannerError}" Visibility="{Binding Installer.ErrorText, Converter={StaticResource VisibleWhen}}">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{StaticResource StatusErrorBrush}" />
+                                <StackPanel VerticalAlignment="Center" MaxWidth="620">
+                                    <TextBlock Text="{Binding Installer.ErrorText}" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Text="{Binding Installer.ErrorHelp}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <ui:Button Content="Copy details" Appearance="Transparent" Margin="0,0,8,0" Command="{Binding CopyInstallErrorCommand}" />
+                                <ui:Button Content="Try again" Appearance="Primary" Margin="0,0,8,0" Command="{Binding ReinstallCommand}" />
+                                <ui:Button Content="Close" Command="{Binding DismissInstallResultCommand}" />
+                            </StackPanel>
+                        </Grid>
+                        <Expander Header="Technical details" Margin="34,8,0,0" Visibility="{Binding Installer.ErrorDetails, Converter={StaticResource VisibleWhen}}">
+                            <TextBox Text="{Binding Installer.ErrorDetails, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" MaxHeight="160"
+                                     VerticalScrollBarVisibility="Auto" />
+                        </Expander>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Board -->
+            <Border Style="{StaticResource Surface}" Padding="20">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <ui:SymbolIcon Symbol="DeveloperBoard24" FontSize="20" Margin="0,0,8,0" />
+                        <TextBlock Text="Board" Style="{StaticResource CardTitle}" />
+                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="USB" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Column="1" Text="{Binding BoardName}" Style="{StaticResource InfoValue}" />
+                        <TextBlock Grid.Row="1" Text="Controller" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Status.ControllerName}" Style="{StaticResource InfoValue}" />
+                        <TextBlock Grid.Row="2" Text="Bluetooth" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BluetoothAddress}" Style="{StaticResource InfoValue}" FontFamily="Consolas" />
+                        <TextBlock Grid.Row="3" Text="Build" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BuildText}" Style="{StaticResource InfoValue}" />
+                        <TextBlock Grid.Row="4" Text="Features" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CapabilitiesText}" Style="{StaticResource InfoValue}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Firmware -->
+            <Border Grid.Column="2" Style="{StaticResource Surface}" Padding="20">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <ui:SymbolIcon Symbol="Flash24" FontSize="20" Margin="0,0,8,0" />
+                        <TextBlock Text="Firmware" Style="{StaticResource CardTitle}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding FirmwareSummary}" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="On the board" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Status.FirmwareVersion}" Style="{StaticResource InfoValue}" />
+                        <TextBlock Grid.Row="1" Text="With the app" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BundledVersionText}" Style="{StaticResource InfoValue}" />
+                        <TextBlock Grid.Row="2" Text="Online" Style="{StaticResource InfoLabel}" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding OnlineVersionText}" Style="{StaticResource InfoValue}" />
+                    </Grid>
+                    <TextBlock Text="{Binding DownloadText}" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                               Visibility="{Binding DownloadText, Converter={StaticResource VisibleWhen}}" />
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button Content="{Binding InstallUpdateText}" Appearance="Primary" Icon="{ui:SymbolIcon ArrowDownload24}" Margin="0,0,8,8"
+                                   Command="{Binding InstallUpdateCommand}" Visibility="{Binding UpdateAvailable, Converter={StaticResource VisibleWhen}}" />
+                        <ui:Button Content="Check for updates" Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,0,8,8" Command="{Binding CheckForUpdatesCommand}"
+                                   IsEnabled="{Binding IsCheckingForUpdates, Converter={StaticResource InverseBool}}" />
+                        <ui:Button Content="Reinstall" Icon="{ui:SymbolIcon ArrowReset24}" Margin="0,0,8,8" Command="{Binding ReinstallCommand}"
+                                   ToolTip="Write the firmware again (fixes most board problems)" />
+                        <ui:Button Content="From file…" Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,8" Command="{Binding InstallFromFileCommand}"
+                                   ToolTip="Install a signed .jcfw package you downloaded" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{Binding DeveloperMode, Converter={StaticResource VisibleWhen}}"
+                               Foreground="{StaticResource StatusWarnBrush}"
+                               Text="Developer mode is on: packages signed with unknown keys can be installed from a file (you'll be asked first)." />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Controller type -->
+        <Border Style="{StaticResource Surface}" Padding="20" Margin="0,16,0,0">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <ui:SymbolIcon Symbol="XboxController24" FontSize="20" Margin="0,0,8,0" />
+                    <TextBlock Text="Controller type" Style="{StaticResource CardTitle}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12" TextWrapping="Wrap"
+                           Text="What the Switch sees. Changing it restarts the board, and you'll need to pair again." />
+                <ListBox ItemsSource="{Binding ControllerTypes}" SelectedItem="{Binding SelectedControllerType}" IsEnabled="{Binding CanUseBoard}"
+                         Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="Controller type" Margin="-6,0">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ItemsPresenter />
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource CardListItem}">
+                            <Setter Property="Margin" Value="6,0" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ControllerTypeOption}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="64" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:ControllerVisual ControllerType="{Binding Type}" Height="48" Margin="0,0,8,0" IsHitTestVisible="False" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding ControllerTypeChanged, Converter={StaticResource VisibleWhen}}">
+                    <ui:Button Content="Change and restart" Appearance="Primary" Command="{Binding ApplyControllerTypeCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Colours -->
+        <Border Style="{StaticResource Surface}" Padding="20" Margin="0,16,0,0" Visibility="{Binding SupportsColors, Converter={StaticResource VisibleWhen}}">
+            <StackPanel>
+                <Grid Margin="0,0,0,4">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Color24" FontSize="20" Margin="0,0,8,0" />
+                        <TextBlock Text="Colours" Style="{StaticResource CardTitle}" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding UseCustomColors}" OnContent="Custom colours" OffContent="Default colours"
+                                     AutomationProperties.Name="Use custom colours" />
+                </Grid>
+                <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12" Text="How the controller looks in the Switch's menus. The Switch picks up changes the next time it connects." />
+                <Grid IsEnabled="{Binding CanUseBoard}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="260" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border CornerRadius="8" Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}" Padding="12">
+                        <controls:ControllerVisual Height="150" ControllerType="{Binding Status.ControllerType}" IsHitTestVisible="False"
+                                                   BodyBrush="{Binding BodyHex, Converter={StaticResource RgbToBrush}}"
+                                                   ButtonsBrush="{Binding ButtonsHex, Converter={StaticResource RgbToBrush}}"
+                                                   LeftGripBrush="{Binding LeftGripHex, Converter={StaticResource RgbToBrush}}"
+                                                   RightGripBrush="{Binding RightGripHex, Converter={StaticResource RgbToBrush}}" />
+                    </Border>
+                    <StackPanel Grid.Column="2" IsEnabled="{Binding UseCustomColors}">
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,12,12">
+                                <TextBlock Text="Body" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="28" Height="28" CornerRadius="6" Margin="0,0,8,0" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            Background="{Binding BodyHex, Converter={StaticResource RgbToBrush}}" />
+                                    <ui:TextBox Style="{StaticResource HexBox}" Text="{Binding BodyHex, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Body colour" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,12">
+                                <TextBlock Text="Buttons" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="28" Height="28" CornerRadius="6" Margin="0,0,8,0" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            Background="{Binding ButtonsHex, Converter={StaticResource RgbToBrush}}" />
+                                    <ui:TextBox Style="{StaticResource HexBox}" Text="{Binding ButtonsHex, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Buttons colour" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,12">
+                                <TextBlock Text="Left grip" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="28" Height="28" CornerRadius="6" Margin="0,0,8,0" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            Background="{Binding LeftGripHex, Converter={StaticResource RgbToBrush}}" />
+                                    <ui:TextBox Style="{StaticResource HexBox}" Text="{Binding LeftGripHex, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Left grip colour" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,12">
+                                <TextBlock Text="Right grip" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="28" Height="28" CornerRadius="6" Margin="0,0,8,0" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            Background="{Binding RightGripHex, Converter={StaticResource RgbToBrush}}" />
+                                    <ui:TextBox Style="{StaticResource HexBox}" Text="{Binding RightGripHex, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Right grip colour" />
+                                </StackPanel>
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="Presets" Style="{StaticResource Label}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding ColorPresets}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ColorPreset}">
+                                    <Button Margin="0,0,6,6" Padding="6" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                                            Command="{Binding DataContext.UsePresetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="10" Height="20" CornerRadius="3,0,0,3" Background="{Binding LeftGrip, Converter={StaticResource RgbToBrush}}" />
+                                            <Border Width="16" Height="20" Background="{Binding Body, Converter={StaticResource RgbToBrush}}" />
+                                            <Border Width="10" Height="20" CornerRadius="0,3,3,0" Background="{Binding RightGrip, Converter={StaticResource RgbToBrush}}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="{Binding ColorsError}" Foreground="{StaticResource StatusErrorBrush}" Margin="0,8,0,0"
+                           Visibility="{Binding ColorsError, Converter={StaticResource VisibleWhen}}" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <ui:Button Content="Save colours" Appearance="Primary" Margin="0,0,8,0" Command="{Binding ApplyColorsCommand}" />
+                    <ui:Button Content="Reset to default" Appearance="Transparent" Command="{Binding ResetColorsCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Switch & board actions -->
+        <Border Style="{StaticResource Surface}" Padding="20" Margin="0,16,0,0">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <ui:SymbolIcon Symbol="Bluetooth24" FontSize="20" Margin="0,0,8,0" />
+                    <TextBlock Text="Switch and board" Style="{StaticResource CardTitle}" />
+                </StackPanel>
+
+                <Grid Style="{StaticResource SettingRow}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,180,0">
+                        <TextBlock Text="Pair with a Switch" Style="{StaticResource Body}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap">
+                            <Run Text="{Binding Status.BluetoothText, Mode=OneWay}" /><Run Text=". To pair, open Controllers › Change Grip/Order on the Switch, then press Pair." />
+                        </TextBlock>
+                    </StackPanel>
+                    <ui:Button Content="Pair" Icon="{ui:SymbolIcon Link24}" HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding StartPairingCommand}" />
+                </Grid>
+                <Separator Margin="0,4" />
+
+                <Grid Style="{StaticResource SettingRow}" Visibility="{Binding SupportsWifi, Converter={StaticResource VisibleWhen}}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,180,0">
+                        <TextBlock Text="Board Wi-Fi page" Style="{StaticResource Body}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="The board's own web page. You don't need it with this app, and Bluetooth works better with it off." />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="{Binding WifiEnabled}" IsEnabled="{Binding CanUseBoard}"
+                                     AutomationProperties.Name="Board Wi-Fi page" />
+                </Grid>
+                <Separator Margin="0,4" Visibility="{Binding SupportsWifi, Converter={StaticResource VisibleWhen}}" />
+
+                <Grid Style="{StaticResource SettingRow}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,180,0">
+                        <TextBlock Text="Restart the board" Style="{StaticResource Body}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Like unplugging it. It reconnects by itself." />
+                    </StackPanel>
+                    <ui:Button Content="Restart" Icon="{ui:SymbolIcon ArrowClockwise24}" HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding RestartCommand}" />
+                </Grid>
+                <Separator Margin="0,4" Visibility="{Binding SupportsFactoryReset, Converter={StaticResource VisibleWhen}}" />
+
+                <Grid Style="{StaticResource SettingRow}" Visibility="{Binding SupportsFactoryReset, Converter={StaticResource VisibleWhen}}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,180,0">
+                        <TextBlock Text="Reset the board" Style="{StaticResource Body}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Forgets the Switch pairing and the board's settings. Use it to pair with a different Switch or when something is stuck." />
+                    </StackPanel>
+                    <ui:Button Content="Reset…" Icon="{ui:SymbolIcon Delete24}" HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding FactoryResetCommand}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Log -->
+        <Border Style="{StaticResource Surface}" Padding="20" Margin="0,16,0,0">
+            <StackPanel>
+                <Grid Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="DocumentText24" FontSize="20" Margin="0,0,8,0" />
+                        <TextBlock Text="Board log" Style="{StaticResource CardTitle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <ui:Button Icon="{ui:SymbolIcon Copy24}" Appearance="Transparent" ToolTip="Copy visible lines" AutomationProperties.Name="Copy log" Command="{Binding CopyLogCommand}" Margin="0,0,4,0" />
+                        <ui:Button Icon="{ui:SymbolIcon Save24}" Appearance="Transparent" ToolTip="Save the log to a file" AutomationProperties.Name="Save log" Command="{Binding SaveLogCommand}" Margin="0,0,4,0" />
+                        <ui:Button Icon="{ui:SymbolIcon Delete24}" Appearance="Transparent" ToolTip="Clear the log" AutomationProperties.Name="Clear log" Command="{Binding ClearLogCommand}" />
+                    </StackPanel>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox ItemsSource="{Binding LogLevels}" SelectedItem="{Binding SelectedLogLevel}" DisplayMemberPath="Name" AutomationProperties.Name="Log level" />
+                    <ui:TextBox Grid.Column="2" PlaceholderText="Filter…" Icon="{ui:SymbolIcon Search24}" Text="{Binding LogFilterText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                                AutomationProperties.Name="Filter log" />
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="12,0,0,0">
+                        <CheckBox Content="Pause" IsChecked="{Binding LogPaused}" Margin="0,0,12,0" />
+                        <CheckBox Content="Follow" IsChecked="{Binding AutoScroll}" ToolTip="Scroll to new lines automatically" />
+                    </StackPanel>
+                </Grid>
+                <Border CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+                    <Grid>
+                        <ListBox x:Name="LogList" ItemsSource="{Binding LogLines}" Height="320" Background="Transparent" BorderThickness="0"
+                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                                 FontFamily="Cascadia Mono, Consolas" FontSize="12" AutomationProperties.Name="Board log lines">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="8,1" />
+                                    <Setter Property="Margin" Value="0" />
+                                    <Setter Property="MinHeight" Value="0" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Bd" Padding="{TemplateBinding Padding}" Background="Transparent">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:DeviceLogLine}">
+                                    <TextBlock TextWrapping="NoWrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource StatusErrorBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource StatusWarnBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                        <Run Text="{Binding Time, Mode=OneWay}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" /> <Run Text="{Binding Level, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Text, Mode=OneWay}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="No log messages yet. The board sends its log while it's connected." Style="{StaticResource Caption}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding LogLines.Count, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+    </ScrollViewer>
+</pages:PageBase>

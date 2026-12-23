@@ -1,0 +1,237 @@
+<pages:PageBase x:Class="JoyConEsp.Companion.App.Views.Pages.SettingsPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:pages="clr-namespace:JoyConEsp.Companion.App.Views.Pages"
+                xmlns:vm="clr-namespace:JoyConEsp.Companion.App.ViewModels"
+                mc:Ignorable="d"
+                d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+                d:DesignWidth="900" d:DesignHeight="1400"
+                Title="Settings">
+    <pages:PageBase.Resources>
+        <!-- A labelled row: title + description on the left, the control on the right. -->
+        <Style x:Key="RowTitle" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </pages:PageBase.Resources>
+    <ScrollViewer Style="{StaticResource PageScroll}">
+    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+        <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="Changes are saved and applied right away." Style="{StaticResource PageSubtitle}" />
+
+        <!-- ===== Capture ===== -->
+        <TextBlock Text="Keyboard and mouse capture" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20,8">
+            <StackPanel>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Capture on/off shortcut" Style="{StaticResource RowTitle}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Works everywhere, even in full-screen games. While capture is on, your mapped keys and mouse go to the Switch." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Style="{StaticResource Chip}" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding HotkeyText}" FontWeight="SemiBold" AutomationProperties.Name="Current shortcut" />
+                        </Border>
+                        <ui:Button Content="Change…" Command="{Binding RecordHotkeyCommand}" Margin="0,0,8,0" />
+                        <ui:Button Content="Default" Appearance="Transparent" Command="{Binding ResetHotkeyCommand}" ToolTip="Ctrl+Alt+F12" />
+                    </StackPanel>
+                </Grid>
+                <Separator />
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Only capture while this window is focused" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Off: capture works over any window, which is what you want for playing on a second screen or TV." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding CaptureOnlyWhenFocused}" AutomationProperties.Name="Only capture while focused" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Keep mapped keys away from other apps" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="While capturing, keys you mapped don't also type into the app behind. Unmapped keys still work." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding BlockMappedKeys}" AutomationProperties.Name="Block mapped keys" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Lock the mouse pointer while capturing" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Needed for mouse aiming, so the pointer doesn't hit the screen edge." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding LockMouse}" AutomationProperties.Name="Lock mouse" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Show a small “Capturing” badge on screen" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="A reminder of how to get your keyboard back." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowCaptureOverlay}" AutomationProperties.Name="Show capture badge" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Turn capture on when the app starts" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Handy on a dedicated gaming PC. Leave it off if you use this PC for other things." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding CaptureOnStartup}" AutomationProperties.Name="Capture on startup" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Board ===== -->
+        <TextBlock Text="Board and amiibo" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20,8">
+            <StackPanel>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Connect to the board automatically" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Reconnects when you plug it in, after it restarts, or if it moves to another USB port." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoConnect}" AutomationProperties.Name="Auto connect" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Save game progress written to amiibo" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Some games store data on the amiibo. The app saves it to your library and keeps the last 5 versions." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding SyncAmiiboWrites}" AutomationProperties.Name="Save amiibo writes" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Set up a board" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Runs the setup again: pick a board, install firmware, pair with the Switch." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Content="Run setup" Command="{Binding RunSetupCommand}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== App ===== -->
+        <TextBlock Text="App" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20,8">
+            <StackPanel>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="Theme" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" MinWidth="160" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" AutomationProperties.Name="Theme" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Start with Windows" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Starts quietly in the notification area, ready to connect." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="Start minimized" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding StartMinimized}" AutomationProperties.Name="Start minimized" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="Minimize to the notification area" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding MinimizeToTray}" AutomationProperties.Name="Minimize to tray" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Keep running when the window is closed" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Quit from the tray icon's menu." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding CloseToTray}" AutomationProperties.Name="Close to tray" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="Show notifications" Style="{StaticResource RowTitle}" VerticalAlignment="Center" />
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowNotifications}" AutomationProperties.Name="Show notifications" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Updates ===== -->
+        <TextBlock Text="Updates" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20,8">
+            <StackPanel>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Check for app and firmware updates" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="App updates install when you restart. Firmware is never installed without asking." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding CheckForUpdates}" AutomationProperties.Name="Check for updates" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Update channel" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Beta gets new features first, and sometimes new bugs." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" MinWidth="160" ItemsSource="{Binding Channels}" SelectedItem="{Binding UpdateChannel}" AutomationProperties.Name="Update channel" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding UpdateText}" Style="{StaticResource Body}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <ui:Button Content="Restart to update" Appearance="Primary" Margin="0,0,8,0" Command="{Binding RestartToUpdateCommand}"
+                                   Visibility="{Binding CanRestartToUpdate, Converter={StaticResource VisibleWhen}}" />
+                        <ui:Button Content="Check now" Command="{Binding CheckForUpdatesNowCommand}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Advanced ===== -->
+        <TextBlock Text="Advanced" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20,8" Margin="0,0,0,24">
+            <StackPanel>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Developer mode" Style="{StaticResource RowTitle}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Lists a simulated board for trying the app without hardware, shows the board's console, and allows firmware signed with an unknown key. Only use firmware you trust." />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding DeveloperMode}" AutomationProperties.Name="Developer mode" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Detailed logging" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Records every message to the board. Turn it on when reporting a problem." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding VerboseLogging}" AutomationProperties.Name="Detailed logging" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Your data" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="{Binding DataFolder}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <ui:Button Content="Open folder" Margin="0,0,8,0" Command="{Binding OpenDataFolderCommand}" />
+                        <ui:Button Content="Open logs" Command="{Binding OpenLogsFolderCommand}" />
+                    </StackPanel>
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Reset settings" Style="{StaticResource RowTitle}" />
+                        <TextBlock Text="Profiles, macros, amiibo and the paired board are kept." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Content="Reset…" Command="{Binding ResetSettingsCommand}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+    </ScrollViewer>
+</pages:PageBase>

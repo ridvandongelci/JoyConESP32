@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Release tooling: key generation, firmware packing, feed signing and verification.
+       See docs/RELEASING.md. Uses only the Firmware library (no extra packages). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>JoyConEsp.SignTool</RootNamespace>
+    <AssemblyName>JoyConEsp.SignTool</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JoyConEsp.Companion.Firmware\JoyConEsp.Companion.Firmware.csproj" />
+  </ItemGroup>
+</Project>

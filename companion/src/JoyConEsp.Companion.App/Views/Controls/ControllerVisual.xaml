@@ -1,0 +1,141 @@
+<UserControl x:Class="JoyConEsp.Companion.App.Views.Controls.ControllerVisual"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.Name="Controller preview"
+             Focusable="False">
+    <UserControl.Resources>
+        <PathGeometry x:Key="ProBody" Figures="M 70,38 C 110,28 250,28 290,38 C 330,48 350,92 355,142 C 360,192 345,226 320,229 C 300,231 284,216 270,192 C 260,176 250,171 238,171 L 122,171 C 110,171 100,176 90,192 C 76,216 60,231 40,229 C 15,226 0,192 5,142 C 10,92 30,48 70,38 Z" />
+        <Style x:Key="Btn" TargetType="Shape">
+            <Setter Property="Fill" Value="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+            <Setter Property="Stroke" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+        </Style>
+        <Style x:Key="BtnLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Width" Value="22" />
+        </Style>
+        <Style x:Key="Body" TargetType="Shape">
+            <Setter Property="Fill" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
+            <Setter Property="Stroke" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+        </Style>
+    </UserControl.Resources>
+
+    <Viewbox Stretch="Uniform">
+        <Grid>
+            <!-- ===================== Pro Controller ===================== -->
+            <Canvas x:Name="ProCanvas" Width="360" Height="240">
+                <Rectangle x:Name="ProZL" Canvas.Left="56" Canvas.Top="12" Width="76" Height="16" RadiusX="8" RadiusY="8" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="ProZR" Canvas.Left="228" Canvas.Top="12" Width="76" Height="16" RadiusX="8" RadiusY="8" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="ProL" Canvas.Left="62" Canvas.Top="27" Width="72" Height="12" RadiusX="6" RadiusY="6" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="ProR" Canvas.Left="226" Canvas.Top="27" Width="72" Height="12" RadiusX="6" RadiusY="6" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="83" Canvas.Top="12" Text="ZL" Style="{StaticResource BtnLabel}" FontSize="9" />
+                <TextBlock Canvas.Left="255" Canvas.Top="12" Text="ZR" Style="{StaticResource BtnLabel}" FontSize="9" />
+
+                <Path x:Name="ProBodyPath" Data="{StaticResource ProBody}" Style="{StaticResource Body}">
+                    <Path.Effect>
+                        <DropShadowEffect x:Name="ProGlow" Color="#FFFF8A00" BlurRadius="36" ShadowDepth="0" Opacity="0" />
+                    </Path.Effect>
+                </Path>
+                <!-- Grips (only coloured when custom colours are previewed) -->
+                <Path x:Name="ProLeftGrip" Fill="Transparent" Clip="{StaticResource ProBody}" IsHitTestVisible="False">
+                    <Path.Data><EllipseGeometry Center="30,215" RadiusX="85" RadiusY="80" /></Path.Data>
+                </Path>
+                <Path x:Name="ProRightGrip" Fill="Transparent" Clip="{StaticResource ProBody}" IsHitTestVisible="False">
+                    <Path.Data><EllipseGeometry Center="330,215" RadiusX="85" RadiusY="80" /></Path.Data>
+                </Path>
+
+                <!-- Left stick -->
+                <Ellipse Canvas.Left="74" Canvas.Top="66" Width="52" Height="52" Fill="{DynamicResource ControlFillColorTertiaryBrush}" Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                <Ellipse x:Name="ProLStick" Canvas.Left="83" Canvas.Top="75" Width="34" Height="34" Style="{StaticResource Btn}">
+                    <Ellipse.RenderTransform><TranslateTransform x:Name="ProLStickT" /></Ellipse.RenderTransform>
+                </Ellipse>
+                <!-- Right stick -->
+                <Ellipse Canvas.Left="194" Canvas.Top="122" Width="52" Height="52" Fill="{DynamicResource ControlFillColorTertiaryBrush}" Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                <Ellipse x:Name="ProRStick" Canvas.Left="203" Canvas.Top="131" Width="34" Height="34" Style="{StaticResource Btn}">
+                    <Ellipse.RenderTransform><TranslateTransform x:Name="ProRStickT" /></Ellipse.RenderTransform>
+                </Ellipse>
+
+                <!-- D-pad -->
+                <Rectangle x:Name="ProUp" Canvas.Left="136" Canvas.Top="122" Width="18" Height="18" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="ProDown" Canvas.Left="136" Canvas.Top="156" Width="18" Height="18" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="ProLeft" Canvas.Left="119" Canvas.Top="139" Width="18" Height="18" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="ProRight" Canvas.Left="153" Canvas.Top="139" Width="18" Height="18" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+
+                <!-- Face buttons -->
+                <Ellipse x:Name="ProX" Canvas.Left="261" Canvas.Top="59" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="ProA" Canvas.Left="283" Canvas.Top="81" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="ProB" Canvas.Left="261" Canvas.Top="103" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="ProY" Canvas.Left="239" Canvas.Top="81" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="261" Canvas.Top="62" Text="X" Style="{StaticResource BtnLabel}" />
+                <TextBlock Canvas.Left="283" Canvas.Top="84" Text="A" Style="{StaticResource BtnLabel}" />
+                <TextBlock Canvas.Left="261" Canvas.Top="106" Text="B" Style="{StaticResource BtnLabel}" />
+                <TextBlock Canvas.Left="239" Canvas.Top="84" Text="Y" Style="{StaticResource BtnLabel}" />
+
+                <!-- System buttons -->
+                <Rectangle x:Name="ProMinus" Canvas.Left="140" Canvas.Top="58" Width="16" Height="6" RadiusX="2" RadiusY="2" Style="{StaticResource Btn}" />
+                <Path x:Name="ProPlus" Canvas.Left="204" Canvas.Top="53" Data="M 5,0 H 11 V 5 H 16 V 11 H 11 V 16 H 5 V 11 H 0 V 5 H 5 Z" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="ProCapture" Canvas.Left="150" Canvas.Top="84" Width="14" Height="14" RadiusX="3" RadiusY="3" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="ProHome" Canvas.Left="197" Canvas.Top="83" Width="16" Height="16" Style="{StaticResource Btn}" />
+            </Canvas>
+
+            <!-- ===================== Joy-Con (L) ===================== -->
+            <Canvas x:Name="LeftCanvas" Width="140" Height="320" Visibility="Collapsed">
+                <Rectangle x:Name="JlZL" Canvas.Left="24" Canvas.Top="2" Width="64" Height="16" RadiusX="8" RadiusY="8" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JlL" Canvas.Left="30" Canvas.Top="16" Width="56" Height="10" RadiusX="5" RadiusY="5" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JlBody" Canvas.Left="14" Canvas.Top="22" Width="104" Height="290" RadiusX="50" RadiusY="50" Style="{StaticResource Body}">
+                    <Rectangle.Effect>
+                        <DropShadowEffect x:Name="JlGlow" Color="#FFFF8A00" BlurRadius="36" ShadowDepth="0" Opacity="0" />
+                    </Rectangle.Effect>
+                </Rectangle>
+                <Rectangle Canvas.Left="112" Canvas.Top="40" Width="14" Height="254" RadiusX="4" RadiusY="4" Fill="{DynamicResource ControlFillColorTertiaryBrush}" />
+                <Rectangle x:Name="JlSL" Canvas.Left="114" Canvas.Top="80" Width="10" Height="40" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JlSR" Canvas.Left="114" Canvas.Top="210" Width="10" Height="40" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JlMinus" Canvas.Left="80" Canvas.Top="50" Width="16" Height="6" RadiusX="2" RadiusY="2" Style="{StaticResource Btn}" />
+                <Ellipse Canvas.Left="38" Canvas.Top="70" Width="54" Height="54" Fill="{DynamicResource ControlFillColorTertiaryBrush}" Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                <Ellipse x:Name="JlStick" Canvas.Left="48" Canvas.Top="80" Width="34" Height="34" Style="{StaticResource Btn}">
+                    <Ellipse.RenderTransform><TranslateTransform x:Name="JlStickT" /></Ellipse.RenderTransform>
+                </Ellipse>
+                <Ellipse x:Name="JlUp" Canvas.Left="54" Canvas.Top="142" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="JlDown" Canvas.Left="54" Canvas.Top="186" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="JlLeft" Canvas.Left="32" Canvas.Top="164" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="JlRight" Canvas.Left="76" Canvas.Top="164" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JlCapture" Canvas.Left="74" Canvas.Top="240" Width="14" Height="14" RadiusX="3" RadiusY="3" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="45" Canvas.Top="3" Text="ZL" Style="{StaticResource BtnLabel}" FontSize="9" />
+            </Canvas>
+
+            <!-- ===================== Joy-Con (R) ===================== -->
+            <Canvas x:Name="RightCanvas" Width="140" Height="320" Visibility="Collapsed">
+                <Rectangle x:Name="JrZR" Canvas.Left="52" Canvas.Top="2" Width="64" Height="16" RadiusX="8" RadiusY="8" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JrR" Canvas.Left="54" Canvas.Top="16" Width="56" Height="10" RadiusX="5" RadiusY="5" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JrBody" Canvas.Left="22" Canvas.Top="22" Width="104" Height="290" RadiusX="50" RadiusY="50" Style="{StaticResource Body}">
+                    <Rectangle.Effect>
+                        <DropShadowEffect x:Name="JrGlow" Color="#FFFF8A00" BlurRadius="36" ShadowDepth="0" Opacity="0" />
+                    </Rectangle.Effect>
+                </Rectangle>
+                <Rectangle Canvas.Left="14" Canvas.Top="40" Width="14" Height="254" RadiusX="4" RadiusY="4" Fill="{DynamicResource ControlFillColorTertiaryBrush}" />
+                <Rectangle x:Name="JrSL" Canvas.Left="16" Canvas.Top="80" Width="10" Height="40" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+                <Rectangle x:Name="JrSR" Canvas.Left="16" Canvas.Top="210" Width="10" Height="40" RadiusX="4" RadiusY="4" Style="{StaticResource Btn}" />
+                <Path x:Name="JrPlus" Canvas.Left="42" Canvas.Top="44" Data="M 5,0 H 11 V 5 H 16 V 11 H 11 V 16 H 5 V 11 H 0 V 5 H 5 Z" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="JrX" Canvas.Left="63" Canvas.Top="64" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="JrA" Canvas.Left="85" Canvas.Top="86" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="JrB" Canvas.Left="63" Canvas.Top="108" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <Ellipse x:Name="JrY" Canvas.Left="41" Canvas.Top="86" Width="22" Height="22" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="63" Canvas.Top="67" Text="X" Style="{StaticResource BtnLabel}" />
+                <TextBlock Canvas.Left="85" Canvas.Top="89" Text="A" Style="{StaticResource BtnLabel}" />
+                <TextBlock Canvas.Left="63" Canvas.Top="111" Text="B" Style="{StaticResource BtnLabel}" />
+                <TextBlock Canvas.Left="41" Canvas.Top="89" Text="Y" Style="{StaticResource BtnLabel}" />
+                <Ellipse Canvas.Left="47" Canvas.Top="150" Width="54" Height="54" Fill="{DynamicResource ControlFillColorTertiaryBrush}" Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                <Ellipse x:Name="JrStick" Canvas.Left="57" Canvas.Top="160" Width="34" Height="34" Style="{StaticResource Btn}">
+                    <Ellipse.RenderTransform><TranslateTransform x:Name="JrStickT" /></Ellipse.RenderTransform>
+                </Ellipse>
+                <Ellipse x:Name="JrHome" Canvas.Left="52" Canvas.Top="238" Width="18" Height="18" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="73" Canvas.Top="3" Text="ZR" Style="{StaticResource BtnLabel}" FontSize="9" />
+            </Canvas>
+        </Grid>
+    </Viewbox>
+</UserControl>

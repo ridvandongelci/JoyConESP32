@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+artifacts/
+Releases/
+publish/
+# Private signing keys never go into git. Only trusted public keys are committed.
+keys/*
+!keys/trusted/
+!keys/README.md

@@ -1,0 +1,72 @@
+<pages:PageBase x:Class="JoyConEsp.Companion.App.Views.Pages.AboutPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:pages="clr-namespace:JoyConEsp.Companion.App.Views.Pages"
+                xmlns:vm="clr-namespace:JoyConEsp.Companion.App.ViewModels"
+                mc:Ignorable="d"
+                d:DataContext="{d:DesignInstance Type=vm:AboutViewModel}"
+                d:DesignWidth="900" d:DesignHeight="900"
+                Title="About">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Image Source="pack://application:,,,/Assets/app-128.png" Width="64" Height="64" Margin="0,0,16,0" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding ProductName}" Style="{StaticResource PageTitle}" Margin="0" />
+                <TextBlock Text="{Binding AppVersion, StringFormat='Version {0}'}" Style="{StaticResource PageSubtitle}" Margin="0" />
+            </StackPanel>
+        </StackPanel>
+
+        <Border Style="{StaticResource Surface}" Padding="20">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,12"
+                           Text="Play your Nintendo Switch with a keyboard, mouse or PC gamepad. A JoyConESP board (an ESP32 on USB) shows up on the Switch as a Pro Controller or Joy-Con; this app sets it up, keeps its firmware current, maps your input and loads your amiibo." />
+                <TextBlock Text="{Binding BoardText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Runtime}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,12" />
+                <WrapPanel>
+                    <ui:Button Content="Project page" Icon="{ui:SymbolIcon Open24}" Margin="0,0,8,8" Command="{Binding OpenProjectCommand}" />
+                    <ui:Button Content="Report a problem" Icon="{ui:SymbolIcon Bug24}" Margin="0,0,8,8" Command="{Binding ReportProblemCommand}" />
+                    <ui:Button Content="Save diagnostics…" Icon="{ui:SymbolIcon DocumentArrowDown24}" Margin="0,0,8,8"
+                               Command="{Binding CreateDiagnosticsCommand}" IsEnabled="{Binding IsCreatingDiagnostics, Converter={StaticResource InverseBool}}"
+                               ToolTip="A zip with logs, settings and board information to attach to a bug report" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="Good to know" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="• The board can't wake a sleeping Switch: Nintendo only wakes for its own controllers. Wake the console with its power button or a real controller, then the board reconnects." />
+                <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="• If your keyboard ever seems stuck, press the capture shortcut (Ctrl+Alt+F12 by default) or Ctrl+Alt+Del: capture always lets go." />
+                <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap"
+                           Text="• Firmware is only installed when it carries a valid signature from the JoyConESP project, and installing can always be retried: the ESP32's bootloader is in ROM and can't be damaged." />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="Open-source components" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20,12" Margin="0,0,0,8">
+            <ItemsControl ItemsSource="{Binding Notices}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:ThirdPartyNotice}">
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="120" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding License}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <ui:Button Grid.Column="2" Content="Source" Appearance="Transparent"
+                                       Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                       CommandParameter="{Binding Url}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,24"
+                   Text="Nintendo Switch, Joy-Con and amiibo are trademarks of Nintendo. This project is not affiliated with or endorsed by Nintendo. Only use amiibo dumps of figures you own." />
+    </StackPanel>
+    </ScrollViewer>
+</pages:PageBase>

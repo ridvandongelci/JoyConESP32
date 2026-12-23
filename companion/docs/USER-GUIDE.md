@@ -1,0 +1,140 @@
+# JoyConESP Companion: user guide
+
+Play your Nintendo Switch with a PC keyboard, mouse or gamepad. A small ESP32 board plugs into your PC's USB port
+and connects to the Switch over Bluetooth. The Switch sees it as a Pro Controller or a Joy-Con. The companion app
+sets up the board, keeps its firmware current, sends it your input, and loads your amiibo.
+
+## What you need
+
+- **An original ESP32 board** with Bluetooth Classic, such as an ESP32-WROOM-32, ESP32-DevKitC or NodeMCU-32S.
+  ESP32-S2, S3, C3, C6 and H2 boards **won't work**: they have no Bluetooth Classic.
+- **A USB data cable.** Some cables only carry power. If the board never shows up, try another cable.
+- **Windows 10 or 11** (64-bit). No admin rights are needed.
+- **Your Switch**, awake and nearby.
+
+## Install
+
+Download `JoyConESP.Companion-win-Setup.exe` from the project's GitHub releases and run it. The app installs for
+your user account and starts. If Windows shows "Windows protected your PC", click **More info → Run anyway**. This
+appears for installers that aren't code-signed yet.
+
+The app updates itself. New versions download in the background, and **Restart to update** appears on the
+Dashboard.
+
+## First-time setup (about 5 minutes)
+
+1. **Connect your board.** Plug it in. It appears in the list, usually as "USB-SERIAL CH9102", "CP210x" or
+   "CH340". If it shows **Driver problem**, click the link to install the USB driver, then replug the board.
+2. **Check.** The app talks to the board and finds out what's on it:
+   - *JoyConESP firmware*: if it's up to date, setup skips ahead;
+   - *a blank or other ESP32*: you install the firmware next;
+   - *an ESP32 without Bluetooth Classic*: this board can't work; use another one.
+3. **Install firmware.** This takes about a minute. The firmware ships with the app, so no internet is needed,
+   and every package is signature-checked before it's written. If installing can't start, hold the board's
+   **BOOT** button, tap **EN/RESET**, and click **Retry** while still holding BOOT. You can't break the board:
+   if anything fails, just try again.
+4. **Choose a controller type.** **Pro Controller** suits almost every game. Pick a single left or right Joy-Con
+   only if a game needs one.
+5. **Pair with your Switch.** On the Switch, open **Controllers → Change Grip/Order** and wait. The board pairs by
+   itself, and the player lights appear in the app. Later it reconnects automatically whenever the Switch is
+   awake.
+6. **Choose your controls.** Pick a starting layout: *Keyboard & Mouse*, *Mouse aiming (motion)*, *Gamepad (Xbox layout)* or *Keyboard only (platformer)*.
+   You can change everything later.
+
+## Playing
+
+- **Capture** decides where your keyboard and mouse go. When it's **on**, mapped keys and the mouse control the
+  Switch. When it's **off**, they work on your PC as usual. Toggle it with **Ctrl+Alt+F12** (you can change
+  this in Settings), the Dashboard switch, or the tray icon. A small "Capturing" badge shows while it's on.
+- Gamepads (Xbox-compatible / XInput) always pass through, and Switch rumble plays on them.
+- Your keyboard is never stuck. The capture shortcut always works, and **Ctrl+Alt+Del** or locking the PC
+  releases everything.
+- Close the window and the app keeps running in the notification area (tray). Quit from the tray icon's menu.
+
+## Controls page
+
+Every Switch button, stick direction and app shortcut has a row. Click **Add**, then press the key, mouse button
+or gamepad button you want. Click a bound key for options:
+
+- **Hold**: pressed while you hold the key (the default).
+- **Toggle**: press once to hold the button, press again to release it.
+- **Turbo**: rapid presses while held, 5–20 a second.
+- **Remove**.
+
+A ⚠ on a key means it also presses something else. That's allowed, so one key can press two buttons.
+
+- **Profiles:** the built-in layouts are read-only templates. Use **Duplicate** to make your own copy. Switch
+  profiles from the Dashboard, the tray, or a "Next profile" key. **Export** a profile to share it as a
+  `.json` file; others **Import** it.
+- **Mouse tab:** choose whether mouse movement moves the right stick (camera), the left stick, or
+  **Motion**, which aims like tilting a real controller for gyro-aiming games. Adjust sensitivity,
+  smoothing, the small-movement boost and the acceleration curve.
+- **Sticks tab:** set the walk speed (used while the *Walk* key is held), smooth start, and diagonal
+  normalisation.
+- **Gamepad tab:** button positions (Xbox A as Switch B, by position, or as A, by label), dead zone, and rumble
+  strength.
+- **Shortcuts and macros tab:** keys for capture on/off, next/previous profile, tap/remove amiibo, walk,
+  recenter motion aim, release everything, and your macros.
+
+## Macros
+
+On the **Macros** page, click **Record**, play the moves, then click **Stop**. Turn capture on first if you
+record with the keyboard. You can also build a macro step by step with **Add press** and **Add pause**. Edit
+each step's duration, reorder steps, and choose:
+
+- **Once**: plays it through.
+- **WhileHeld**: plays while the key is held.
+- **Toggle**: press to start, press again to stop.
+
+Set a repeat count; 0 means until stopped. **Test on the Switch** plays the macro right away. Bind it to a key
+on the Controls page, under **Shortcuts and macros**.
+
+## Amiibo
+
+Import your amiibo dumps on the **Amiibo** page: drop `.bin` files onto the page, or click **Import**. The app
+needs encrypted 540-byte NTAG215 dumps of figures you own, as made by common amiibo backup tools.
+
+- **Tap** puts the selected amiibo on the board's virtual reader. Use it when a game asks you to touch an
+  amiibo, then click **Remove from reader**.
+- **Use for shortcut** (★) picks the amiibo that the *Tap / remove amiibo* key uses. With **Tap automatically
+  when a game asks** turned on, the ★ amiibo is placed on the reader as soon as a game starts scanning.
+- If a game saves data to the amiibo, the app keeps it in your library, along with the last 5 versions as
+  backups.
+- The amiibo reader is part of the Pro Controller and the right Joy-Con.
+
+## Device page
+
+- Shows the firmware version, Bluetooth state and player number.
+- **Install firmware updates.** The app tells you when one is available and never installs one without
+  asking. You can also install a `.jcfw` file you downloaded.
+- **Change the controller type.** You need to pair again afterwards.
+- **Change the controller colours** the Switch shows.
+- **Reset the board.** It forgets the Switch pairing and the board's settings; use it to pair with a
+  different Switch.
+- See the board's live log. Copy or save it for bug reports.
+- **Wi-Fi web interface:** older firmware had one. It's off by default now that the app does everything. You can
+  turn it on here if you want to use the board from a phone.
+
+## Troubleshooting
+
+| Problem | Try this |
+|---|---|
+| The board isn't listed | Use a data cable and another USB port. Install the driver the app suggests (CH9102/CH340: WCH, CP210x: Silicon Labs). |
+| "COM… is in use by another program" | Close Arduino IDE, PuTTY, other serial monitors or esptool. |
+| Installing firmware can't start | Hold **BOOT**, tap **EN/RESET**, click **Retry** while holding BOOT. |
+| Installing fails halfway | Click **Retry**. The app automatically retries at a slower speed. Bad cables are the usual cause. |
+| The Switch doesn't connect | Wake the Switch: the board **can't wake a sleeping Switch**, because only Nintendo's own controllers can. On the Switch, open Change Grip/Order once. If it still won't connect, use Device → **Reset…** and pair again. |
+| Keys type into other apps while playing | Settings → turn on "Keep mapped keys away from other apps". |
+| The mouse pointer escapes the window | Settings → turn on "Lock the mouse pointer while capturing". |
+| The camera only turns with fast mouse movement | Controls → Mouse → raise **Small-movement boost**. |
+| A game doesn't react to the amiibo | Make sure the controller type is Pro Controller or right Joy-Con, and tap the amiibo when the game shows the "touch amiibo" screen. |
+
+**Reporting a problem.** Use About → **Save diagnostics…**. It saves a zip with logs, settings and board
+information, but not your amiibo. Attach it to an issue on GitHub. Turn on Settings → **Detailed logging** first
+for the most useful logs.
+
+## Your data
+
+Settings, profiles and amiibo are stored in `%APPDATA%\JoyConESP`. Logs and downloads are in
+`%LOCALAPPDATA%\JoyConESP`. Uninstalling the app (Windows Settings → Apps) keeps your data. Delete those
+folders to remove it as well.

@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JoyConEsp.Companion.Abstractions/JoyConEsp.Companion.Abstractions.csproj" />
+    <Project Path="src/JoyConEsp.Companion.App/JoyConEsp.Companion.App.csproj" />
+    <Project Path="src/JoyConEsp.Companion.Core/JoyConEsp.Companion.Core.csproj" />
+    <Project Path="src/JoyConEsp.Companion.Firmware/JoyConEsp.Companion.Firmware.csproj" />
+    <Project Path="src/JoyConEsp.Companion.Input/JoyConEsp.Companion.Input.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JoyConEsp.Companion.Core.Tests/JoyConEsp.Companion.Core.Tests.csproj" />
+    <Project Path="tests/JoyConEsp.Companion.Firmware.Tests/JoyConEsp.Companion.Firmware.Tests.csproj" />
+    <Project Path="tests/JoyConEsp.Companion.Input.Tests/JoyConEsp.Companion.Input.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/JoyConEsp.SignTool/JoyConEsp.SignTool.csproj" />
+  </Folder>
+</Solution>

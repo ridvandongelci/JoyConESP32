@@ -1,0 +1,19 @@
+<Project>
+  <!-- Settings shared by every project in the companion solution. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- One version for the whole app; release builds override it with -p:Version=x.y.z -->
+    <Version>1.0.0</Version>
+    <Company>JoyConESP</Company>
+    <Product>JoyConESP Companion</Product>
+    <Copyright>Copyright © JoyConESP contributors</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The desktop app: WPF UI, tray, onboarding, self-update. The backends are
+       registered in ServiceRegistration.AddBackendServices. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <!-- Only for System.Windows.Forms.NotifyIcon (tray). Global usings removed below. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>JoyConEsp.Companion.App</RootNamespace>
+    <AssemblyName>JoyConEsp.Companion.App</AssemblyName>
+    <AssemblyTitle>JoyConESP Companion</AssemblyTitle>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>JoyConEsp.Companion.App.Program</StartupObject>
+    <!-- WFO0003: WPF takes PerMonitorV2 DPI awareness from app.manifest (the WinForms
+         analyzer wants Application.SetHighDpiMode, which only applies to WinForms apps;
+         WinForms is used here solely for the tray NotifyIcon). -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <!-- Program.Main is the entry point (Velopack, single instance, host). -->
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\JoyConEsp.Companion.Abstractions\JoyConEsp.Companion.Abstractions.csproj" />
+    <ProjectReference Include="..\JoyConEsp.Companion.Core\JoyConEsp.Companion.Core.csproj" />
+    <ProjectReference Include="..\JoyConEsp.Companion.Firmware\JoyConEsp.Companion.Firmware.csproj" />
+    <ProjectReference Include="..\JoyConEsp.Companion.Input\JoyConEsp.Companion.Input.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\*.ico" />
+    <Resource Include="Assets\*.png" />
+  </ItemGroup>
+
+  <!-- Bundled firmware: companion/artifacts/firmware/*.jcfw → <output>/firmware/.
+       Optional, so the app still builds before firmware has been packed. -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\artifacts\firmware')">
+    <None Include="$(MSBuildThisFileDirectory)..\..\artifacts\firmware\*.jcfw"
+          Link="firmware\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

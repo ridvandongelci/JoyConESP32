@@ -1,0 +1,137 @@
+# Builds a release: the ESP32 firmware (Linux, official ESP-IDF image), then the
+# signed firmware package, the Windows installer and the update feed, and
+# publishes them to a GitHub release. Run it by pushing a tag like v1.2.0, or
+# from the Actions tab.
+#
+# Required repository secret:
+#   FIRMWARE_SIGNING_KEY  - the production private key (PKCS#8 PEM) whose public
+#                           half is in companion/keys/trusted/. See docs/RELEASING.md.
+name: Companion release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (SemVer, without the v)"
+        required: true
+      channel:
+        description: "Update channel"
+        type: choice
+        options: [stable, beta]
+        default: stable
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ github.event.inputs.version || github.ref_name }}
+  CHANNEL: ${{ github.event.inputs.channel || 'stable' }}
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.7
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build firmware
+        shell: bash
+        run: |
+          VERSION="${VERSION#v}"
+          . "$IDF_PATH/export.sh"
+          sed -i "s/^set(PROJECT_VER .*)/set(PROJECT_VER \"${VERSION}\")/" CMakeLists.txt
+          idf.py set-target esp32
+          idf.py build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-build
+          path: |
+            build/flasher_args.json
+            build/project_description.json
+            build/bootloader/bootloader.bin
+            build/partition_table/partition-table.bin
+            build/joycon_esp.bin
+
+  windows:
+    needs: firmware
+    runs-on: windows-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-build
+          path: build
+
+      - name: Normalise version
+        shell: pwsh
+        run: '"VER=$($env:VERSION.TrimStart(''v''))" >> $env:GITHUB_ENV'
+
+      - name: Write signing key
+        shell: pwsh
+        env:
+          KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
+        run: |
+          if (-not $env:KEY) { throw "Secret FIRMWARE_SIGNING_KEY is not set (see companion/docs/RELEASING.md)" }
+          New-Item -ItemType Directory -Force companion/keys/release | Out-Null
+          Set-Content -Path companion/keys/release/private.pem -Value $env:KEY -NoNewline
+
+      - name: Test
+        working-directory: companion
+        run: dotnet test JoyConEsp.Companion.slnx -c Release
+
+      - name: Pack firmware
+        shell: pwsh
+        working-directory: companion
+        run: |
+          $v = $env:VER
+          # The firmware job's artifact was downloaded to <repo>/build, where pack-firmware.ps1 looks by default.
+          ./build/pack-firmware.ps1 -BuildDir ../build -Key keys/release/private.pem -Version $v
+
+      - name: Publish app and build installer
+        shell: pwsh
+        working-directory: companion
+        run: |
+          $v = $env:VER
+          ./build/publish.ps1 -Version $v -SkipFirmware -SkipTests
+
+      - name: Create firmware feed
+        shell: pwsh
+        working-directory: companion
+        run: |
+          $v = $env:VER
+          $pkg = "artifacts/firmware/joyconesp-$v.jcfw"
+          $url = "https://github.com/${{ github.repository }}/releases/download/v$v/joyconesp-$v.jcfw"
+          # Start from the published feed so older entries (and the other channel) are kept; the first
+          # release starts a new feed. SignTool re-signs the whole feed with the release key.
+          New-Item -ItemType Directory -Force artifacts/releases | Out-Null
+          try {
+            Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/latest/download/firmware-feed.json" -OutFile artifacts/releases/firmware-feed.json
+          } catch {
+            Write-Host "No published feed yet; starting a new one."
+          }
+          dotnet run --project tools/JoyConEsp.SignTool -c Release -- feed --feed artifacts/releases/firmware-feed.json --key keys/release/private.pem --add $pkg --url $url --channel $env:CHANNEL
+          Copy-Item $pkg artifacts/releases/
+
+      - name: Remove signing key
+        if: always()
+        shell: pwsh
+        run: Remove-Item -Force -ErrorAction SilentlyContinue companion/keys/release/private.pem
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: JoyConESP ${{ env.VER }}
+          prerelease: ${{ env.CHANNEL == 'beta' }}
+          files: companion/artifacts/releases/*

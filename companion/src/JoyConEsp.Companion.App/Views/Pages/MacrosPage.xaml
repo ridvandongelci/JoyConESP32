@@ -1,0 +1,177 @@
+<pages:PageBase x:Class="JoyConEsp.Companion.App.Views.Pages.MacrosPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:pages="clr-namespace:JoyConEsp.Companion.App.Views.Pages"
+                xmlns:vm="clr-namespace:JoyConEsp.Companion.App.ViewModels"
+                xmlns:input="clr-namespace:JoyConEsp.Companion.Input;assembly=JoyConEsp.Companion.Abstractions"
+                mc:Ignorable="d"
+                d:DataContext="{d:DesignInstance Type=vm:MacrosViewModel}"
+                d:DesignWidth="1100" d:DesignHeight="800"
+                Title="Macros">
+    <Grid Margin="32,24,32,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.ColumnSpan="3">
+            <TextBlock Text="Macros" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource PageSubtitle}" TextWrapping="Wrap"
+                       Text="{Binding ProfileName, StringFormat='Record a button sequence once, then play it with one key. Macros belong to the profile “{0}”.'}" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource BannerInfo}" Visibility="{Binding IsReadOnly, Converter={StaticResource VisibleWhen}}">
+            <Grid>
+                <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,180,0"
+                           Text="This is a built-in template. Make a copy of it on the Controls page to add macros." />
+                <ui:Button Content="Open Controls" HorizontalAlignment="Right" Command="{Binding BindToKeyCommand}" />
+            </Grid>
+        </Border>
+
+        <!-- Macro list -->
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Border Style="{StaticResource Surface}" Padding="6">
+                <Grid>
+                    <ListBox ItemsSource="{Binding Macros}" SelectedItem="{Binding SelectedMacro}" DisplayMemberPath="Name"
+                             BorderThickness="0" Background="Transparent" AutomationProperties.Name="Macros" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="10" TextAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding HasMacros, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}"
+                               Text="No macros yet. Click Record and play the moves, or create one and add steps." />
+                </Grid>
+            </Border>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                <ui:Button Content="New" Icon="{ui:SymbolIcon Add24}" Margin="0,0,8,0" Command="{Binding NewMacroCommand}" />
+                <ui:Button Content="Delete" Icon="{ui:SymbolIcon Delete24}" Command="{Binding DeleteMacroCommand}"
+                           IsEnabled="{Binding HasSelection}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Editor -->
+        <Grid Grid.Row="2" Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Record / test bar -->
+            <Border Style="{StaticResource Surface}" Padding="16,12" Margin="0,0,0,12">
+                <Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:Button Command="{Binding ToggleRecordingCommand}" Appearance="Primary" Margin="0,0,8,0" MinWidth="120">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Record24" Filled="True" Margin="0,0,6,0" />
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="Record" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                                    <Setter Property="Text" Value="Stop" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </ui:Button>
+                        <ui:Button Content="Test on the Switch" Icon="{ui:SymbolIcon Play24}" Margin="0,0,8,0" Command="{Binding TestCommand}"
+                                   IsEnabled="{Binding HasSelection}" ToolTip="Plays the macro once on the connected Switch" />
+                        <ui:Button Content="Stop playing" Icon="{ui:SymbolIcon Stop24}" Margin="0,0,8,0" Command="{Binding StopAllCommand}" />
+                        <TextBlock Text="{Binding RecordingText}" Style="{StaticResource Body}" Foreground="{StaticResource CaptureBrush}"
+                                   VerticalAlignment="Center" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <ui:Button Content="Bind to a key…" HorizontalAlignment="Right" Command="{Binding BindToKeyCommand}"
+                               ToolTip="Macros are bound on the Controls page, Shortcuts and macros tab" />
+                </Grid>
+            </Border>
+
+            <!-- Properties -->
+            <Border Grid.Row="1" Style="{StaticResource Surface}" Padding="16,12" Margin="0,0,0,12"
+                    Visibility="{Binding HasSelection, Converter={StaticResource VisibleWhen}}" IsEnabled="{Binding CanEdit}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Name" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                        <ui:TextBox Text="{Binding MacroName, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Macro name" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="When its key is pressed" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding PlayModes}" SelectedItem="{Binding PlayMode}" AutomationProperties.Name="Play mode"
+                                  ToolTip="Once: plays it through. WhileHeld: plays while the key is held. Toggle: press to start, press again to stop." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Repeat" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                        <ui:NumberBox Value="{Binding Repeat}" Minimum="0" Maximum="999" SmallChange="1" MaxDecimalPlaces="0"
+                                      AutomationProperties.Name="Repeat count" ToolTip="0 repeats until stopped" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Steps -->
+            <Border Grid.Row="2" Style="{StaticResource Surface}" Padding="8" Visibility="{Binding HasSelection, Converter={StaticResource VisibleWhen}}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
+                    <TextBlock Text="{Binding TotalText}" Style="{StaticResource Caption}" Margin="8,4,8,8" />
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Steps}" BorderThickness="0" Background="Transparent"
+                             HorizontalContentAlignment="Stretch" AutomationProperties.Name="Macro steps"
+                             VirtualizingPanel.IsVirtualizing="True" IsEnabled="{Binding CanEdit}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MacroStepItem}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Number}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Description}" Style="{StaticResource Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <ui:NumberBox Grid.Column="2" Value="{Binding DurationMs}" Minimum="10" Maximum="60000" SmallChange="10" LargeChange="100"
+                                                  MaxDecimalPlaces="0" Margin="8,0" AutomationProperties.Name="Duration in milliseconds" ToolTip="How long this step lasts, in milliseconds" />
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowUp16}" Appearance="Transparent" Command="{Binding MoveUpCommand}" ToolTip="Move up" AutomationProperties.Name="Move step up" />
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowDown16}" Appearance="Transparent" Command="{Binding MoveDownCommand}" ToolTip="Move down" AutomationProperties.Name="Move step down" />
+                                        <ui:Button Icon="{ui:SymbolIcon Delete16}" Appearance="Transparent" Command="{Binding RemoveCommand}" ToolTip="Remove step" AutomationProperties.Name="Remove step" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- Add step -->
+            <Border Grid.Row="3" Style="{StaticResource Surface}" Padding="16,10" Margin="0,12,0,0"
+                    Visibility="{Binding HasSelection, Converter={StaticResource VisibleWhen}}" IsEnabled="{Binding CanEdit}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Add a press of" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ComboBox ItemsSource="{Binding StepButtons}" SelectedItem="{Binding NewStepButton}" MinWidth="120" AutomationProperties.Name="Button to press" />
+                    <TextBlock Text="for" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="8,0" />
+                    <ui:NumberBox Value="{Binding NewStepDuration}" Minimum="10" Maximum="60000" SmallChange="10" LargeChange="100" MaxDecimalPlaces="0"
+                                  Width="130" AutomationProperties.Name="Press duration in milliseconds" />
+                    <TextBlock Text="ms" Style="{StaticResource Body}" VerticalAlignment="Center" Margin="6,0,12,0" />
+                    <ui:Button Content="Add press" Icon="{ui:SymbolIcon Add16}" Margin="0,0,8,0" Command="{Binding AddStepCommand}" />
+                    <ui:Button Content="Add pause" Icon="{ui:SymbolIcon Timer16}" Command="{Binding AddPauseCommand}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</pages:PageBase>

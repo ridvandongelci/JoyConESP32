@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared contract: types and interfaces only, no implementation and no
+       package dependencies. Core, Input and App all build against this. -->
+  <PropertyGroup>
+    <RootNamespace>JoyConEsp.Companion</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>
