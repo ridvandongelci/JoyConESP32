@@ -109,7 +109,7 @@
             <Border Style="{StaticResource Surface}" Padding="32" VerticalAlignment="Top"
                     Visibility="{Binding IsEmpty, Converter={StaticResource VisibleWhen}}">
                 <StackPanel HorizontalAlignment="Center" MaxWidth="520">
-                    <ui:SymbolIcon Symbol="DocumentArrowDown24" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                    <ui:SymbolIcon Symbol="Tag24" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,8" />
                     <TextBlock Text="Drop amiibo dumps here" Style="{StaticResource CardTitle}" HorizontalAlignment="Center" />
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16"
                                Text="Use encrypted 540-byte .bin dumps of figures you own, as made by most amiibo backup tools. They're kept on this PC, and game progress written to them is saved." />

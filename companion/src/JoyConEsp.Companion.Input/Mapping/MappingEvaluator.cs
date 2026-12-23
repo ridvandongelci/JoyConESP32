@@ -12,7 +12,7 @@ namespace JoyConEsp.Companion.Input.Mapping;
 /// <item>Binding modes: Hold (while held), Toggle (each press flips), Turbo (press/release at TurboHz, 50% duty, starting pressed).</item>
 /// <item>Keyboard stick directions are summed per stick; opposite directions cancel; diagonals are normalised to the circle when <see cref="StickSettings.NormalizeDiagonals"/>; <see cref="EngineAction.StickModifier"/> scales by <see cref="StickSettings.ModifierScale"/>; <see cref="StickSettings.RampMs"/> ramps the magnitude from 0 after the first key goes down.</item>
 /// <item>A wheel notch is a <see cref="WheelPulseDuration"/> press, followed by a <see cref="WheelPulseGap"/> release before the next queued notch (so quick scrolling gives separate presses).</item>
-/// <item>Gamepad passthrough (when enabled): sticks with a radial deadzone rescaled to full range, triggers → ZL/ZR past the threshold, buttons by position or by letter. Explicit gamepad bindings work on top, even with passthrough off.</item>
+/// <item>Gamepad passthrough (when enabled): sticks with a radial deadzone rescaled to full range, then inverted and routed per <see cref="GamepadSettings.LeftStick"/>/<see cref="GamepadSettings.RightStick"/> (to either stick, the D-pad, or nowhere); buttons and triggers (past the threshold) through the custom <see cref="GamepadSettings.ButtonMap"/>, or else by position or by letter. Explicit gamepad bindings work on top, even with passthrough off.</item>
 /// <item>Merging: buttons are OR-ed across all sources; per stick, the source with the larger magnitude wins (keys, mouse, gamepad); a running macro step that sets a stick overrides it.</item>
 /// <item>Actions are reported in <see cref="TriggeredActions"/> on the press edge; <see cref="EngineAction.StickModifier"/> is a held state (<see cref="StickModifierActive"/>). ReleaseAll and RecenterGyro are also handled here.</item>
 /// </list>
@@ -39,6 +39,9 @@ public sealed class MappingEvaluator
 
     private const int MaxQueuedNotches = 10;
     private const float Diagonal = 0.70710677f;
+
+    /// <summary>How far a stick routed to the D-pad must tilt on an axis to press that direction.</summary>
+    private const float DPadThreshold = 0.5f;
 
     private static readonly SwitchButton[] s_byPosition = BuildPadMap(byPosition: true);
     private static readonly SwitchButton[] s_byLetter = BuildPadMap(byPosition: false);
@@ -75,6 +78,7 @@ public sealed class MappingEvaluator
     private readonly WheelPulse[] _wheel = new WheelPulse[4];
     private MappingProfile _profile = null!;
     private CompiledBinding[] _bindings = [];
+    private SwitchButton[]? _customPadMap;
     private float _rampLeft, _rampRight;
     private TimeSpan? _lastNow;
     private TimeSpan _recenterUntil;
@@ -130,6 +134,7 @@ public sealed class MappingEvaluator
             compiled.Add(c);
         }
         _bindings = [.. compiled];
+        _customPadMap = p.Gamepad.ButtonMap is { } custom ? CompilePadMap(custom) : null;
         _profile = p;
         ResetState();
         _latchHeldSources = latchHeldSources;
@@ -293,16 +298,28 @@ public sealed class MappingEvaluator
         if (gp.Enabled && pad.Connected)
         {
             float dz = Math.Clamp(float.IsFinite(gp.StickDeadzone) ? gp.StickDeadzone : 0f, 0f, 0.9f);
-            padLeft = ApplyRadialDeadzone(pad.LeftX, pad.LeftY, dz);
-            padRight = ApplyRadialDeadzone(pad.RightX, pad.RightY, dz);
-            var map = gp.MatchButtonPositions || pad.NintendoLayout ? s_byPosition : s_byLetter;
+            RouteStick(ApplyRadialDeadzone(pad.LeftX, pad.LeftY, dz), gp.LeftStick, ref padLeft, ref padRight, ref buttons);
+            RouteStick(ApplyRadialDeadzone(pad.RightX, pad.RightY, dz), gp.RightStick, ref padLeft, ref padRight, ref buttons);
             uint bits = pad.Buttons;
-            for (int i = 0; i < map.Length; i++)
+            if (_customPadMap is { } custom)
             {
-                if ((bits & (1u << i)) != 0) buttons |= map[i];
+                if (pad.LeftTrigger > threshold) bits |= GamepadState.Bit(GamepadButton.LeftTrigger);
+                if (pad.RightTrigger > threshold) bits |= GamepadState.Bit(GamepadButton.RightTrigger);
+                for (int i = 0; i < custom.Length; i++)
+                {
+                    if ((bits & (1u << i)) != 0) buttons |= custom[i];
+                }
             }
-            if (pad.LeftTrigger > threshold) buttons |= SwitchButton.ZL;
-            if (pad.RightTrigger > threshold) buttons |= SwitchButton.ZR;
+            else
+            {
+                var map = gp.MatchButtonPositions || pad.NintendoLayout ? s_byPosition : s_byLetter;
+                for (int i = 0; i < map.Length; i++)
+                {
+                    if ((bits & (1u << i)) != 0) buttons |= map[i];
+                }
+                if (pad.LeftTrigger > threshold) buttons |= SwitchButton.ZL;
+                if (pad.RightTrigger > threshold) buttons |= SwitchButton.ZR;
+            }
         }
 
         // Macros.
@@ -333,6 +350,40 @@ public sealed class MappingEvaluator
     {
         var map = byPosition ? s_byPosition : s_byLetter;
         return (uint)button < (uint)map.Length ? map[(int)button] : SwitchButton.None;
+    }
+
+    /// <summary>A gamepad stick, after its dead zone, to where the profile sends it.</summary>
+    private static void RouteStick(StickVector v, PadStickMapping? mapping, ref StickVector left, ref StickVector right, ref SwitchButton buttons)
+    {
+        if (mapping is null || v == StickVector.Center) return;
+        if (mapping.InvertX) v = v with { X = -v.X };
+        if (mapping.InvertY) v = v with { Y = -v.Y };
+        switch (mapping.Target)
+        {
+            case PadStickTarget.LeftStick:
+                left = Larger(left, v);
+                break;
+            case PadStickTarget.RightStick:
+                right = Larger(right, v);
+                break;
+            case PadStickTarget.DPad:
+                if (v.Y > DPadThreshold) buttons |= SwitchButton.Up;
+                else if (v.Y < -DPadThreshold) buttons |= SwitchButton.Down;
+                if (v.X > DPadThreshold) buttons |= SwitchButton.Right;
+                else if (v.X < -DPadThreshold) buttons |= SwitchButton.Left;
+                break;
+        }
+    }
+
+    /// <summary>A custom layout as an array indexed by <see cref="GamepadButton"/>.</summary>
+    private static SwitchButton[] CompilePadMap(List<PadButtonMapping> entries)
+    {
+        var map = new SwitchButton[(int)GamepadButton.Share + 1];
+        foreach (var e in entries)
+        {
+            if (e is not null && (uint)e.Pad < (uint)map.Length) map[(int)e.Pad] |= e.Target;
+        }
+        return map;
     }
 
     private static SwitchButton[] BuildPadMap(bool byPosition)

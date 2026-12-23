@@ -78,6 +78,7 @@ static const char *TAG = "companion";
 #define CMD_SET_WIFI 0x34
 #define CMD_SET_COLORS 0x35
 #define CMD_GET_COLORS 0x36
+#define CMD_SET_LINK 0x37
 
 /* Device -> host */
 #define RSP_ACK 0x80
@@ -107,6 +108,7 @@ static const char *TAG = "companion";
 #define CAP_COLORS (1u << 3)
 #define CAP_AMIIBO_READ (1u << 4)
 #define CAP_FACTORY_RESET (1u << 5)
+#define CAP_LINK_CONTROL (1u << 6)
 
 /* SET_INPUT */
 #define INPUT_BASE_LEN 17
@@ -515,7 +517,8 @@ static size_t put_str8(uint8_t *o, const char *s, size_t max)
 
 static uint32_t capabilities(void)
 {
-    uint32_t caps = CAP_AMIIBO | CAP_MOTION | CAP_COLORS | CAP_AMIIBO_READ | CAP_FACTORY_RESET;
+    uint32_t caps = CAP_AMIIBO | CAP_MOTION | CAP_COLORS | CAP_AMIIBO_READ | CAP_FACTORY_RESET |
+                    CAP_LINK_CONTROL;
 #if CONFIG_JC_WEB_ENABLED
     caps |= CAP_WIFI;
 #endif
@@ -642,6 +645,7 @@ static void handle_command(uint8_t type, uint8_t seq, const uint8_t *p, size_t l
     case CMD_AMIIBO_PRESENT:
     case CMD_SET_TYPE:
     case CMD_SET_WIFI:
+    case CMD_SET_LINK:
         fixed = 1;
         break;
     case CMD_SET_COLORS:
@@ -738,6 +742,15 @@ static void handle_command(uint8_t type, uint8_t seq, const uint8_t *p, size_t l
         reboot_soon();
         break;
     }
+
+    case CMD_SET_LINK:
+        if (p[0] > 1) {
+            send_ack(type, seq, ST_BAD_ARGUMENT);
+            break;
+        }
+        bt_hid_set_link(p[0] == 1);
+        send_ack(type, seq, ST_OK);
+        break;
 
     case CMD_REBOOT:
         ESP_LOGI(TAG, "rebooting");

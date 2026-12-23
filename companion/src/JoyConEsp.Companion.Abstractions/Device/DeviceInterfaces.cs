@@ -98,6 +98,12 @@ public interface IDongleConnection : IAsyncDisposable
 
     Task StartPairingAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// False disconnects from the Switch and stays disconnected (no reconnecting) until called with
+    /// true or the board restarts. Needs <see cref="DeviceCapabilities.LinkControl"/>.
+    /// </summary>
+    Task SetLinkEnabledAsync(bool enabled, CancellationToken ct = default);
+
     /// <summary>The board reboots, and the connection closes.</summary>
     Task SetControllerTypeAsync(ControllerType type, CancellationToken ct = default);
 

@@ -64,6 +64,7 @@ public static class HelpText
             BluetoothState.Reconnecting => "Looking for your Switch (it must be awake)",
             BluetoothState.Connected when !setUp => "Linked to the Switch, waiting for it to set the controller up",
             BluetoothState.Connected => player is int p ? $"Connected to the Switch · Player {p}" : "Connected to the Switch",
+            BluetoothState.Off => "Disconnected — press Connect to use it again",
             _ => state.ToString(),
         };
     }

@@ -235,7 +235,7 @@ static void send_text(int fd, const char *kind, const char *text)
 
 static size_t build_status(char *buf, size_t size)
 {
-    static const char *states[] = {"starting", "pairing", "reconnecting", "connected"};
+    static const char *states[] = {"starting", "pairing", "reconnecting", "connected", "off"};
     controller_info_t info;
     controller_get_info(&info);
     bt_hid_state_t st = bt_hid_get_state();
@@ -244,7 +244,7 @@ static size_t build_status(char *buf, size_t size)
     size_t n = (size_t)snprintf(
         buf, size, "{\"t\":\"status\",\"bt\":\"%s\",\"type\":\"%s\",\"typeName\":\"%s\","
                    "\"lights\":%u,\"vib\":%s,\"mode\":%u,\"amiibo\":\"%s\",\"heap\":%lu,\"ap\":",
-        st <= BT_HID_STATE_CONNECTED ? states[st] : "?", type_key(type), jc_type_name(type),
+        st <= BT_HID_STATE_OFF ? states[st] : "?", type_key(type), jc_type_name(type),
         info.player_lights, info.vibration ? "true" : "false", info.input_mode,
         !info.amiibo_loaded ? "none" : info.amiibo_present ? "present" : "loaded",
         (unsigned long)esp_get_free_heap_size());

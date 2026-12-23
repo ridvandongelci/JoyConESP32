@@ -90,6 +90,10 @@ public sealed partial class AppStatus : ObservableObject
 
     // Switch
     [ObservableProperty] private string _bluetoothText = "—";
+    /// <summary>A word or two for the Switch link, for tight spaces (the Dashboard's status card).</summary>
+    [ObservableProperty] private string _switchShortText = "—";
+    /// <summary>The board's own state (USB), for the Dashboard's status card.</summary>
+    [ObservableProperty] private string _boardText = "Not plugged in";
     [ObservableProperty] private BluetoothState? _bluetoothState;
     [ObservableProperty] private int? _playerNumber;
     [ObservableProperty] private bool _isSwitchConnected;
@@ -98,6 +102,10 @@ public sealed partial class AppStatus : ObservableObject
     [ObservableProperty] private bool _isPairing;
     [ObservableProperty] private bool _isPaired;
     [ObservableProperty] private bool _isReconnectPaused;
+    /// <summary>Disconnected from the Switch on request (stays off until Connect).</summary>
+    [ObservableProperty] private bool _isLinkOff;
+    /// <summary>The board is linked to the Switch, pairing or looking for it, so Disconnect makes sense.</summary>
+    [ObservableProperty] private bool _canDisconnect;
     [ObservableProperty] private string _inputModeText = "—";
 
     // Amiibo on the board
@@ -173,8 +181,31 @@ public sealed partial class AppStatus : ObservableObject
         IsPairing = s?.BluetoothState == Device.BluetoothState.Pairing;
         IsPaired = s?.Has(DeviceStatusFlags.Paired) == true;
         IsReconnectPaused = s?.Has(DeviceStatusFlags.ReconnectPaused) == true;
+        IsLinkOff = s?.BluetoothState == Device.BluetoothState.Off;
+        CanDisconnect = s is not null && s.BluetoothState is Device.BluetoothState.Connected or Device.BluetoothState.Pairing or Device.BluetoothState.Reconnecting;
         BluetoothText = s is null ? (IsConnected ? "Starting…" : "—") : HelpText.BluetoothText(s.BluetoothState, s.Flags, s.PlayerNumber, s.IsSetUp);
         InputModeText = s is null || !IsSwitchConnected ? "—" : HelpText.InputModeText(s.InputMode);
+        SwitchShortText = s is null ? "—"
+            : IsReconnectPaused ? "Asleep"
+            : s.BluetoothState switch
+            {
+                Device.BluetoothState.Starting => "Starting…",
+                Device.BluetoothState.Pairing => "Waiting to pair",
+                Device.BluetoothState.Reconnecting => "Looking for it…",
+                Device.BluetoothState.Connected when !s.IsSetUp => "Setting up…",
+                Device.BluetoothState.Connected => "Connected",
+                Device.BluetoothState.Off => "Disconnected",
+                _ => s.BluetoothState.ToString(),
+            };
+        BoardText = state switch
+        {
+            DongleState.Connected => string.IsNullOrEmpty(PortName) || PortName == "SIMULATED" ? "Connected" : $"Connected on {PortName}",
+            DongleState.Connecting => "Connecting…",
+            DongleState.NeedsFirmware => "Needs firmware",
+            DongleState.Busy => "Installing firmware…",
+            DongleState.Error => "Problem — see Device",
+            _ => "Not plugged in",
+        };
         AmiiboLoaded = s?.Has(DeviceStatusFlags.AmiiboLoaded) == true;
         AmiiboOnReader = s?.Has(DeviceStatusFlags.AmiiboOnReader) == true;
         GameScanning = s?.Has(DeviceStatusFlags.GameScanningForAmiibo) == true;
@@ -206,6 +237,7 @@ public sealed partial class AppStatus : ObservableObject
                 Device.BluetoothState.Connected => (PlayerNumber is int p ? $"Connected · Player {p}" : "Connected", ConnectionKind.Ok),
                 Device.BluetoothState.Pairing => ("Pairing…", ConnectionKind.Pairing),
                 Device.BluetoothState.Reconnecting => ("Looking for Switch…", ConnectionKind.Warning),
+                Device.BluetoothState.Off => ("Switch disconnected", ConnectionKind.Off),
                 _ => ("Starting…", ConnectionKind.Warning),
             },
             _ => ("No dongle", ConnectionKind.Off),

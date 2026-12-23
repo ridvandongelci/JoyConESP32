@@ -87,6 +87,7 @@ The firmware boots in **text mode**: the human console (`help`, `press a`, …) 
 | 0x34 | SET_WIFI | `enabled:u8` | `ACK`; saved, and applied right away |
 | 0x35 | SET_COLORS | `flags:u8` (bit0 = custom, 0 = defaults), `body:u32`, `buttons:u32`, `left_grip:u32`, `right_grip:u32` (0x00RRGGBB) | `ACK` (UNSUPPORTED if not built in); takes effect at the next connection |
 | 0x36 | GET_COLORS | empty | `COLORS` |
+| 0x37 | SET_LINK | `on:u8` (0 = disconnect and stay off, 1 = connect again) | `ACK`; not saved: a restart connects again. `PAIR` also turns the link on. Firmware 1.0.2+ (capability bit6) |
 
 ### SET_INPUT payload (17, 23 or 29 bytes)
 
@@ -156,7 +157,7 @@ idf_version:str8         e.g. "v5.5.7"
 bt_addr:u8[6]            the board's Bluetooth address, most significant byte first
 controller_type:u8       1 = Joy-Con L, 2 = Joy-Con R, 3 = Pro
 capabilities:u32         bit0 amiibo, bit1 motion input, bit2 Wi-Fi, bit3 custom colors,
-                         bit4 amiibo read-back, bit5 factory reset
+                         bit4 amiibo read-back, bit5 factory reset, bit6 SET_LINK (disconnect/connect)
 max_payload:u16          1200
 input_timeout_ms:u16     500
 ```
@@ -167,7 +168,7 @@ The host must ignore extra bytes after these fields, so later versions can add t
 
 ```
 bt_state:u8          0 starting, 1 pairing (discoverable), 2 reconnecting (paging the paired console),
-                     3 connected
+                     3 connected, 4 off (SET_LINK 0: neither connecting nor connectable)
 controller_type:u8
 player_lights:u8     low nibble = LEDs on, high nibble = flashing
 input_mode:u8        0x3F simple, 0x30 full, 0x31 NFC/IR, 0 = not chosen yet

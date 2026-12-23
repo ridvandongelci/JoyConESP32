@@ -13,15 +13,17 @@ namespace JoyConEsp.Companion.App.Services;
 public sealed class LiveInputMonitor
 {
     private readonly IInputEngine _engine;
+    private readonly ControllerLinkService _link;
     private readonly DispatcherTimer _timer;
     private float _rumble;
     private int _subscribers;
     private ControllerInput _last;
     private float _lastRumble = -1;
 
-    public LiveInputMonitor(IInputEngine engine, IDongleManager dongle)
+    public LiveInputMonitor(IInputEngine engine, IDongleManager dongle, ControllerLinkService link)
     {
         _engine = engine;
+        _link = link;
         dongle.RumbleChanged += (_, r) => Volatile.Write(ref _rumble, r);
         dongle.StateChanged += (_, _) =>
         {
@@ -48,7 +50,7 @@ public sealed class LiveInputMonitor
 
     private void Sample()
     {
-        var input = _engine.CurrentInput;
+        var input = _link.Adapt(_engine.CurrentInput); // what the board gets, so a Joy-Con lights its own buttons
         float rumble = Volatile.Read(ref _rumble);
         if (input == _last && Math.Abs(rumble - _lastRumble) < 0.01f) return;
         _last = input;

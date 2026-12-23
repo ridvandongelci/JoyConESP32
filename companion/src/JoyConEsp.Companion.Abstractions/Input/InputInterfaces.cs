@@ -59,6 +59,12 @@ public interface IInputEngine : IDisposable
     event EventHandler<EngineAction>? ActionTriggered;
 
     IReadOnlyList<GamepadInfo> GetGamepads();
+
+    /// <summary>
+    /// Gamepad buttons held right now: bit <c>(int)GamepadButton</c>, triggers past the profile's
+    /// threshold. 0 when no pad is connected. For live views; not affected by the mapping.
+    /// </summary>
+    uint GamepadButtonsHeld { get; }
     event EventHandler? GamepadsChanged;
 
     /// <summary>Forwards Switch rumble (0..1) to the active gamepad, if enabled in the profile.</summary>

@@ -58,8 +58,9 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
 
     public DeviceViewModel(AppStatus status, IDongleManager dongle, IFirmwareService firmware, FirmwareUpdateState updates,
         FirmwareInstallService installer, DeviceLogBuffer log, ISettingsStore settings, IDialogService dialogs,
-        INotificationService notify, IAppShell shell, IUiDispatcher ui, ILogger<DeviceViewModel> logger)
+        INotificationService notify, IAppShell shell, IUiDispatcher ui, ControllerLinkService link, ILogger<DeviceViewModel> logger)
     {
+        Link = link;
         Status = status;
         Installer = installer;
         _dongle = dongle;
@@ -110,6 +111,11 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
         Status.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(AppStatus.WifiOn) or nameof(AppStatus.ControllerType) or nameof(AppStatus.Status)) RefreshFromStatus();
+            if (e.PropertyName is nameof(AppStatus.IsLinkOff) or nameof(AppStatus.CanDisconnect))
+            {
+                DisconnectCommand.NotifyCanExecuteChanged();
+                ConnectCommand.NotifyCanExecuteChanged();
+            }
         };
         Installer.PropertyChanged += (_, e) =>
         {
@@ -226,6 +232,8 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
         ApplyControllerTypeCommand.NotifyCanExecuteChanged();
         ApplyColorsCommand.NotifyCanExecuteChanged();
         StartPairingCommand.NotifyCanExecuteChanged();
+        DisconnectCommand.NotifyCanExecuteChanged();
+        ConnectCommand.NotifyCanExecuteChanged();
         RestartCommand.NotifyCanExecuteChanged();
         FactoryResetCommand.NotifyCanExecuteChanged();
     }
@@ -488,26 +496,9 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
     [RelayCommand(CanExecute = nameof(CanApplyControllerType))]
     private async Task ApplyControllerTypeAsync()
     {
-        if (SelectedControllerType is not { } option || _dongle.Connection is not { } conn) return;
-        bool ok = await _dialogs.ConfirmAsync($"Switch to {option.Name}?",
-            "The board restarts as the new controller type. Because the Switch remembers controllers by type, you'll need to pair again: on the Switch, open Controllers › Change Grip/Order.",
-            "Change and restart", "Cancel").ConfigureAwait(true);
-        if (!ok)
-        {
-            RefreshFromStatus();
-            return;
-        }
-        try
-        {
-            await conn.SetControllerTypeAsync(option.Type).ConfigureAwait(true);
-            _notify.Notify("Controller type changed", $"The board is restarting as a {option.Name}. Pair it from Change Grip/Order on the Switch.", NotifyKind.Success);
-            ControllerTypeChanged = false;
-        }
-        catch (Exception ex)
-        {
-            await ShowFailureAsync("Couldn't change the controller type", ex).ConfigureAwait(true);
-            RefreshFromStatus();
-        }
+        if (SelectedControllerType is not { } option) return;
+        if (await Link.ChangeTypeAsync(option.Type).ConfigureAwait(true)) ControllerTypeChanged = false;
+        else RefreshFromStatus();
     }
 
     partial void OnControllerTypeChangedChanged(bool value) => ApplyControllerTypeCommand.NotifyCanExecuteChanged();
@@ -602,6 +593,19 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
     // =====================================================================
     // Switch, Wi-Fi, restart, reset
     // =====================================================================
+
+    /// <summary>Connect, disconnect and controller type changes (shared with the Dashboard and the tray).</summary>
+    public ControllerLinkService Link { get; }
+
+    private bool CanDisconnect() => CanUseBoard && Status.CanDisconnect;
+
+    [RelayCommand(CanExecute = nameof(CanDisconnect))]
+    private Task DisconnectAsync() => Link.DisconnectAsync();
+
+    private bool CanConnect() => CanUseBoard && Status.IsLinkOff;
+
+    [RelayCommand(CanExecute = nameof(CanConnect))]
+    private Task ConnectAsync() => Link.ConnectAsync();
 
     [RelayCommand(CanExecute = nameof(CanUseBoard))]
     private async Task StartPairingAsync()

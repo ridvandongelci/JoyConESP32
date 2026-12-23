@@ -62,6 +62,9 @@ public static class ProfileJson
         p.Sticks ??= new StickSettings();
         p.Mouse ??= new MouseMotionMapping();
         p.Gamepad ??= new GamepadSettings();
+        p.Gamepad.ButtonMap?.RemoveAll(m => m is null);
+        p.Gamepad.LeftStick ??= new PadStickMapping { Target = PadStickTarget.LeftStick };
+        p.Gamepad.RightStick ??= new PadStickMapping { Target = PadStickTarget.RightStick };
         p.Macros ??= [];
         p.Macros.RemoveAll(m => m is null);
         foreach (var m in p.Macros)

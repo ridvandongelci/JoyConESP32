@@ -2,6 +2,7 @@ using JoyConEsp.Companion.App.Infrastructure;
 using JoyConEsp.Companion.Device;
 using JoyConEsp.Companion.Input;
 using JoyConEsp.Companion.Settings;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
@@ -11,7 +12,8 @@ namespace JoyConEsp.Companion.App.Services;
 /// <summary>
 /// Notification-area icon. The icon shows the state (grey: no board, blue+green:
 /// connected, red dot: capturing). The menu offers Open, Capture on/off, Profile ▸,
-/// Amiibo ▸ and Exit, so a stuck capture can always be released from here.
+/// Switch ▸ (connect, disconnect, controller type), Amiibo ▸ and Exit, so a stuck capture can
+/// always be released from here.
 /// </summary>
 public sealed class TrayService : IDisposable
 {
@@ -23,13 +25,15 @@ public sealed class TrayService : IDisposable
     private readonly IAppShell _shell;
     private readonly IUiDispatcher _ui;
     private readonly ILogger<TrayService> _log;
+    private readonly IServiceProvider _services; // ControllerLinkService needs notifications, which need the tray: resolve it late
     private Forms.NotifyIcon? _icon;
     private Drawing.Icon? _iconConnected, _iconDisconnected, _iconCapturing;
     private Action? _balloonAction;
 
     public TrayService(IDongleManager dongle, IInputEngine engine, ProfileManager profiles, AmiiboController amiibo,
-        ISettingsStore settings, IAppShell shell, IUiDispatcher ui, ILogger<TrayService> log)
+        ISettingsStore settings, IAppShell shell, IUiDispatcher ui, IServiceProvider services, ILogger<TrayService> log)
     {
+        _services = services;
         _dongle = dongle;
         _engine = engine;
         _profiles = profiles;
@@ -145,6 +149,36 @@ public sealed class TrayService : IDisposable
             });
         }
         menu.Items.Add(profileMenu);
+
+        var link = _services.GetRequiredService<ControllerLinkService>();
+        var switchMenu = new Forms.ToolStripMenuItem("Switch");
+        var status = _dongle.Status;
+        bool boardUp = _dongle.State == DongleState.Connected && status is not null;
+        if (status?.BluetoothState == BluetoothState.Off)
+        {
+            switchMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("Connect", null, (_, _) => _ = link.ConnectAsync()) { Enabled = boardUp });
+        }
+        else
+        {
+            switchMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("Disconnect", null, (_, _) => _ = link.DisconnectAsync())
+            {
+                Enabled = boardUp && status!.BluetoothState != BluetoothState.Starting,
+            });
+        }
+        switchMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+        foreach (var type in new[] { Switch.ControllerType.Pro, Switch.ControllerType.LeftJoyCon, Switch.ControllerType.RightJoyCon })
+        {
+            switchMenu.DropDownItems.Add(new Forms.ToolStripMenuItem($"Play as {HelpText.ControllerName(type)}", null, (_, _) =>
+            {
+                _shell.ShowMainWindow(); // the confirmation is a dialog in the main window
+                _ = link.ChangeTypeAsync(type);
+            })
+            {
+                Enabled = boardUp,
+                Checked = status?.ControllerType == type,
+            });
+        }
+        menu.Items.Add(switchMenu);
 
         var amiiboMenu = new Forms.ToolStripMenuItem("Amiibo");
         var selected = _amiibo.Selected;

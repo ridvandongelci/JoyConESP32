@@ -24,12 +24,16 @@ public sealed partial class DashboardViewModel : ObservableObject, IPageViewMode
     private readonly INotificationService _notify;
     private readonly IAppShell _shell;
     private readonly IUiDispatcher _ui;
+    private readonly ControllerLinkService _link;
     private IDisposable? _liveSubscription;
     private bool _syncingProfile;
+    private bool _syncingType;
 
     public DashboardViewModel(AppStatus status, ProfileManager profiles, AmiiboController amiibo, LiveInputMonitor live, ISettingsStore settings,
-        IAppUpdateService appUpdates, FirmwareUpdateState firmwareUpdates, DeviceViewModel device, INotificationService notify, IAppShell shell, IUiDispatcher ui)
+        IAppUpdateService appUpdates, FirmwareUpdateState firmwareUpdates, DeviceViewModel device, INotificationService notify, IAppShell shell, IUiDispatcher ui,
+        ControllerLinkService link)
     {
+        _link = link;
         Status = status;
         _profiles = profiles;
         _amiibo = amiibo;
@@ -49,7 +53,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IPageViewMode
         Status.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(AppStatus.AmiiboOnReader) or nameof(AppStatus.AmiiboLoaded) or nameof(AppStatus.IsConnected)) RefreshAmiibo();
+            if (e.PropertyName is nameof(AppStatus.ControllerType) or nameof(AppStatus.IsConnected)) RefreshType();
+            if (e.PropertyName is nameof(AppStatus.IsLinkOff) or nameof(AppStatus.CanDisconnect) or nameof(AppStatus.IsConnected))
+            {
+                DisconnectCommand.NotifyCanExecuteChanged();
+                ConnectCommand.NotifyCanExecuteChanged();
+            }
         };
+        _settings.Saved += (_, _) => _ui.Post(() => OnPropertyChanged(nameof(SelectedGrip)));
+        RefreshType();
         RefreshProfiles();
         RefreshAmiibo();
     }
@@ -74,6 +86,71 @@ public sealed partial class DashboardViewModel : ObservableObject, IPageViewMode
     [ObservableProperty] private string _boardAmiiboText = "";
 
     [ObservableProperty] private bool _statsExpanded;
+
+    // Controller type and link
+    public IReadOnlyList<ControllerChoice> ControllerChoices { get; } =
+    [
+        new(ControllerType.Pro, "Pro Controller"),
+        new(ControllerType.LeftJoyCon, "Joy-Con (L)"),
+        new(ControllerType.RightJoyCon, "Joy-Con (R)"),
+    ];
+
+    public IReadOnlyList<GripChoice> GripChoices { get; } =
+    [
+        new(JoyConGrip.Sideways, "Sideways, on its own"),
+        new(JoyConGrip.Upright, "Upright, paired with another Joy-Con"),
+    ];
+
+    [ObservableProperty] private ControllerChoice? _selectedController;
+
+    public bool IsJoyCon => Status.ControllerType != ControllerType.Pro;
+
+    public GripChoice SelectedGrip
+    {
+        get => GripChoices.First(g => g.Grip == _link.Grip);
+        set
+        {
+            if (value is null || value.Grip == _link.Grip) return;
+            _ = RunAsync(() => _link.SetGripAsync(value.Grip));
+            OnPropertyChanged();
+        }
+    }
+
+    private void RefreshType()
+    {
+        _syncingType = true;
+        try
+        {
+            SelectedController = ControllerChoices.FirstOrDefault(c => c.Type == Status.ControllerType);
+        }
+        finally
+        {
+            _syncingType = false;
+        }
+        OnPropertyChanged(nameof(IsJoyCon));
+    }
+
+    partial void OnSelectedControllerChanged(ControllerChoice? value)
+    {
+        if (_syncingType || value is null || value.Type == Status.ControllerType) return;
+        _ = ChangeTypeAsync(value.Type);
+    }
+
+    private async Task ChangeTypeAsync(ControllerType type)
+    {
+        bool changed = await _link.ChangeTypeAsync(type).ConfigureAwait(true);
+        if (!changed) RefreshType(); // cancelled: show the current type again
+    }
+
+    private bool CanDisconnect() => Status.IsConnected && Status.CanDisconnect;
+
+    [RelayCommand(CanExecute = nameof(CanDisconnect))]
+    private Task DisconnectAsync() => _link.DisconnectAsync();
+
+    private bool CanConnect() => Status.IsConnected && Status.IsLinkOff;
+
+    [RelayCommand(CanExecute = nameof(CanConnect))]
+    private Task ConnectAsync() => _link.ConnectAsync();
 
     public bool AutoTapAmiibo
     {
@@ -196,6 +273,12 @@ public sealed partial class DashboardViewModel : ObservableObject, IPageViewMode
         }
     }
 }
+
+/// <summary>A controller type in the Dashboard's picker.</summary>
+public sealed record ControllerChoice(ControllerType Type, string Name);
+
+/// <summary>A way to hold a single Joy-Con.</summary>
+public sealed record GripChoice(JoyConGrip Grip, string Name);
 
 /// <summary>Pages call these when they're shown or hidden (to start/stop live updates).</summary>
 public interface IPageViewModel

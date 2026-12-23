@@ -262,6 +262,69 @@ public sealed class GamepadSettings
 
     /// <summary>0..1.</summary>
     public float RumbleStrength { get; set; } = 1.0f;
+
+    /// <summary>
+    /// A custom layout: what each gamepad button and trigger presses on the Switch. Null uses the
+    /// default layout (see <see cref="MatchButtonPositions"/>). Buttons missing from the list press nothing.
+    /// </summary>
+    public List<PadButtonMapping>? ButtonMap { get; set; }
+
+    /// <summary>Where the gamepad's left stick goes.</summary>
+    public PadStickMapping LeftStick { get; set; } = new() { Target = PadStickTarget.LeftStick };
+
+    /// <summary>Where the gamepad's right stick goes.</summary>
+    public PadStickMapping RightStick { get; set; } = new() { Target = PadStickTarget.RightStick };
+
+    /// <summary>The default layout, as a list (by position or by label).</summary>
+    public static List<PadButtonMapping> DefaultButtonMap(bool byPosition) =>
+    [
+        new(GamepadButton.A, byPosition ? SwitchButton.B : SwitchButton.A),
+        new(GamepadButton.B, byPosition ? SwitchButton.A : SwitchButton.B),
+        new(GamepadButton.X, byPosition ? SwitchButton.Y : SwitchButton.X),
+        new(GamepadButton.Y, byPosition ? SwitchButton.X : SwitchButton.Y),
+        new(GamepadButton.LeftShoulder, SwitchButton.L),
+        new(GamepadButton.RightShoulder, SwitchButton.R),
+        new(GamepadButton.LeftTrigger, SwitchButton.ZL),
+        new(GamepadButton.RightTrigger, SwitchButton.ZR),
+        new(GamepadButton.Back, SwitchButton.Minus),
+        new(GamepadButton.Start, SwitchButton.Plus),
+        new(GamepadButton.Guide, SwitchButton.Home),
+        new(GamepadButton.Share, SwitchButton.Capture),
+        new(GamepadButton.LeftThumb, SwitchButton.LeftStick),
+        new(GamepadButton.RightThumb, SwitchButton.RightStick),
+        new(GamepadButton.DPadUp, SwitchButton.Up),
+        new(GamepadButton.DPadDown, SwitchButton.Down),
+        new(GamepadButton.DPadLeft, SwitchButton.Left),
+        new(GamepadButton.DPadRight, SwitchButton.Right),
+    ];
+}
+
+/// <summary>One entry of a custom gamepad layout: <see cref="Pad"/> presses <see cref="Target"/> (None = nothing).</summary>
+public sealed record PadButtonMapping(
+    [property: JsonConverter(typeof(JsonStringEnumConverter<GamepadButton>))] GamepadButton Pad,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<SwitchButton>))] SwitchButton Target);
+
+/// <summary>Where a gamepad stick goes on the Switch.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<PadStickTarget>))]
+public enum PadStickTarget
+{
+    LeftStick,
+    RightStick,
+
+    /// <summary>Tilting past halfway presses the D-pad (menus, 2D games).</summary>
+    DPad,
+
+    None,
+}
+
+/// <summary>Routing and direction of one gamepad stick.</summary>
+public sealed class PadStickMapping
+{
+    public PadStickTarget Target { get; set; }
+    public bool InvertX { get; set; }
+    public bool InvertY { get; set; }
+
+    public PadStickMapping Clone() => (PadStickMapping)MemberwiseClone();
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<MacroPlayMode>))]

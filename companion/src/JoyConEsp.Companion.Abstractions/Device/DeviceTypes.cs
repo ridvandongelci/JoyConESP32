@@ -88,6 +88,9 @@ public enum DeviceCapabilities : uint
     CustomColors = 1u << 3,
     AmiiboReadBack = 1u << 4,
     FactoryReset = 1u << 5,
+
+    /// <summary>Can disconnect from the Switch and stay off until asked to connect (SET_LINK, firmware 1.0.2).</summary>
+    LinkControl = 1u << 6,
 }
 
 /// <summary>HELLO_RESP contents.</summary>
@@ -121,6 +124,9 @@ public enum BluetoothState : byte
     Reconnecting = 2,
 
     Connected = 3,
+
+    /// <summary>Disconnected on request: not connecting until asked to (SET_LINK) or the board restarts.</summary>
+    Off = 4,
 }
 
 [Flags]

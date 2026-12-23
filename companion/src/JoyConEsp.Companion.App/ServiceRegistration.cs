@@ -47,6 +47,7 @@ public static class ServiceRegistration
         services.AddSingleton<AmiiboController>();
         services.AddSingleton<DeviceLogBuffer>();
         services.AddSingleton<DiagnosticsService>();
+        services.AddSingleton<ControllerLinkService>();
         services.AddSingleton<LiveInputMonitor>();
         services.AddSingleton<FirmwareUpdateState>();
         services.AddSingleton<FirmwareInstallService>();

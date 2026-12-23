@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using JoyConEsp.Companion.Firmware;
 using JoyConEsp.Companion.Input;
+using JoyConEsp.Companion.Switch;
 
 namespace JoyConEsp.Companion.Settings;
 
@@ -42,6 +43,9 @@ public sealed class AppSettings
 
     /// <summary>Capture starts on when the app starts (otherwise the user turns it on).</summary>
     public bool CaptureOnStartup { get; set; }
+
+    /// <summary>How the board is held when it plays as a single Joy-Con (the app adapts sticks and buttons to it).</summary>
+    public JoyConGrip JoyConGrip { get; set; } = JoyConGrip.Sideways;
 
     // Amiibo
     public Guid? SelectedAmiiboId { get; set; }

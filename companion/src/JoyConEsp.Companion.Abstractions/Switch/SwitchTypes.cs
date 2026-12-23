@@ -40,6 +40,17 @@ public enum ControllerType : byte
     Pro = 3,
 }
 
+/// <summary>How a single emulated Joy-Con is held.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<JoyConGrip>))]
+public enum JoyConGrip
+{
+    /// <summary>On its own, turned sideways like a small controller (the usual way with one Joy-Con).</summary>
+    Sideways,
+
+    /// <summary>Upright, as one half of a pair with another Joy-Con.</summary>
+    Upright,
+}
+
 /// <summary>Stick position, each axis -1..1, +X right, +Y up.</summary>
 public readonly record struct StickVector(float X, float Y)
 {

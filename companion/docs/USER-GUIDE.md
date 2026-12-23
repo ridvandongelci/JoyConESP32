@@ -46,7 +46,17 @@ Dashboard.
 - **Capture** decides where your keyboard and mouse go. When it's **on**, mapped keys and the mouse control the
   Switch. When it's **off**, they work on your PC as usual. Toggle it with **Ctrl+Alt+F12** (you can change
   this in Settings), the Dashboard switch, or the tray icon. A small "Capturing" badge shows while it's on.
-- Gamepads (Xbox-compatible / XInput) always pass through, and Switch rumble plays on them.
+- Gamepads (Xbox, Switch Pro, PlayStation and most other USB or Bluetooth pads) always pass through. Switch
+  rumble plays on Xbox-compatible ones.
+- **Controller card** on the Dashboard (also in the tray icon's **Switch** menu):
+  - **Plays as** switches the board between Pro Controller, Joy-Con (L) and Joy-Con (R). The board restarts,
+    and you pair it again from Change Grip/Order on the Switch.
+  - **Held** (Joy-Con only): *Sideways, on its own* turns your keyboard and gamepad controls to fit one
+    sideways Joy-Con. The stick is rotated, the face buttons and D-pad land where you expect, L/ZL press SL
+    and R/ZR press SR, so L+R is the SL+SR that Change Grip/Order asks for. *Upright* sends them unchanged,
+    for using the board as one half of a pair with another Joy-Con.
+  - **Disconnect** drops the board from the Switch and keeps it off until you press **Connect** (or restart
+    the board). Needs firmware 1.0.2.
 - Your keyboard is never stuck. The capture shortcut always works, and **Ctrl+Alt+Del** or locking the PC
   releases everything.
 - Close the window and the app keeps running in the notification area (tray). Quit from the tray icon's menu.
@@ -71,8 +81,12 @@ A ⚠ on a key means it also presses something else. That's allowed, so one key 
   smoothing, the small-movement boost and the acceleration curve.
 - **Sticks tab:** set the walk speed (used while the *Walk* key is held), smooth start, and diagonal
   normalisation.
-- **Gamepad tab:** button positions (Xbox A as Switch B, by position, or as A, by label), dead zone, and rumble
-  strength.
+- **Gamepad tab:** dead zone, rumble, and your gamepad's layout:
+  - **Sticks:** send each stick to the left stick, the right stick, the D-pad, or nowhere, and invert either
+    axis.
+  - **Buttons:** choose what every button and trigger presses on the Switch, or *Nothing*. Press a button on
+    your gamepad and its row lights up. Until you change a row, *Match button positions* picks the default
+    (Xbox A as Switch B, by position, or as A, by label). **Reset to default layout** undoes your changes.
 - **Shortcuts and macros tab:** keys for capture on/off, next/previous profile, tap/remove amiibo, walk,
   recenter motion aim, release everything, and your macros.
 
@@ -108,6 +122,7 @@ needs encrypted 540-byte NTAG215 dumps of figures you own, as made by common ami
 - **Install firmware updates.** The app tells you when one is available and never installs one without
   asking. You can also install a `.jcfw` file you downloaded.
 - **Change the controller type.** You need to pair again afterwards.
+- **Disconnect / Connect** the board from the Switch without unplugging it.
 - **Change the controller colours** the Switch shows.
 - **Reset the board.** It forgets the Switch pairing and the board's settings; use it to pair with a
   different Switch.

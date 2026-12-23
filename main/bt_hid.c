@@ -92,6 +92,7 @@ static volatile int64_t s_holdoff_until_us;
 static volatile int64_t s_link_up_us;
 static volatile bool s_heard_console; /* output report since the link came up */
 static volatile uint8_t s_silent_drops;
+static volatile bool s_link_off; /* bt_hid_set_link(false): stay disconnected */
 
 static bool s_has_host;
 static esp_bd_addr_t s_host;
@@ -194,6 +195,12 @@ static void set_class_of_device(void)
 
 static void enter_idle_mode(void)
 {
+    if (s_link_off) {
+        /* Neither visible nor connectable: the console can't reopen the link. */
+        esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
+        set_state(BT_HID_STATE_OFF);
+        return;
+    }
     if (s_has_host) {
         /* Connectable for the console, but don't show up in its scan. */
         esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
@@ -207,7 +214,7 @@ static void enter_idle_mode(void)
 
 static void try_reconnect(void)
 {
-    if (!s_registered || s_connected || !s_has_host) {
+    if (!s_registered || s_connected || !s_has_host || s_link_off) {
         return;
     }
     if (esp_timer_get_time() < s_holdoff_until_us) {
@@ -346,8 +353,10 @@ static void on_link_down(void)
         /* Only a known console dropping the link can be it going to sleep.
          * After our own drop, or while pairing, a quick new connection from
          * the console is wanted, so the auto-reopen guard stays off. */
-        s_link_down_us = (we_dropped_it || !s_has_host) ? 0 : now;
-        if (s_acl_up && !we_dropped_it) {
+        s_link_down_us = (we_dropped_it || !s_has_host || s_link_off) ? 0 : now;
+        if (s_link_off) {
+            ESP_LOGI(TAG, "disconnected on request");
+        } else if (s_acl_up && !we_dropped_it) {
             /* radio link still up: the console closed the HID channels on
              * purpose, which is what it does when it goes to sleep */
             s_holdoff_until_us = now + SLEEP_HOLDOFF_US;
@@ -403,6 +412,12 @@ static void hidd_cb(esp_hidd_cb_event_t event, esp_hidd_cb_param_t *param)
             s_connecting = true;
             s_connecting_since = esp_timer_get_time();
         } else if (param->open.conn_status == ESP_HIDD_CONN_STATE_CONNECTED) {
+            if (s_link_off) {
+                ESP_LOGI(TAG, "link is off on request: closing the new connection");
+                s_connecting = false;
+                esp_bt_hid_device_disconnect();
+                break;
+            }
             if (!s_connecting && s_link_down_us &&
                 esp_timer_get_time() - s_link_down_us < AUTO_REOPEN_WINDOW_US) {
                 ESP_LOGI(TAG, "console closed the link (sleep?): not reopening it");
@@ -708,6 +723,7 @@ void bt_hid_start_pairing(void)
     portEXIT_CRITICAL(&s_host_lock);
     storage_clear_host();
     s_silent_drops = 0;
+    s_link_off = false; /* pairing asks for a connection */
     if (s_registered) {
         /* Drops the link (if any) and the plugged host in the HID layer, which
          * would otherwise reject connections from a different console. */
@@ -735,6 +751,41 @@ bool bt_hid_get_host(uint8_t addr[6])
     }
     portEXIT_CRITICAL(&s_host_lock);
     return has;
+}
+
+void bt_hid_set_link(bool on)
+{
+    if (on == !s_link_off) {
+        return;
+    }
+    s_link_off = !on;
+    if (esp_bluedroid_get_status() != ESP_BLUEDROID_STATUS_ENABLED || !s_registered) {
+        return; /* applied once the HID app is registered (enter_idle_mode) */
+    }
+    if (!on) {
+        ESP_LOGI(TAG, "disconnecting on request: staying off until asked to connect");
+        s_holdoff_until_us = 0;
+        if (s_connected) {
+            esp_bt_hid_device_disconnect(); /* on_link_down() then enters the off state */
+        } else {
+            if (s_connecting) {
+                post_abort();
+            }
+            enter_idle_mode();
+        }
+    } else {
+        ESP_LOGI(TAG, "connecting on request");
+        s_holdoff_until_us = 0;
+        s_link_down_us = 0;
+        s_silent_drops = 0;
+        enter_idle_mode();
+        xTimerPendFunctionCall(wake_pending_cb, NULL, 0, 0);
+    }
+}
+
+bool bt_hid_link_on(void)
+{
+    return !s_link_off;
 }
 
 bool bt_hid_reconnect_paused(void)

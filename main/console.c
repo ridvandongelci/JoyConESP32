@@ -76,6 +76,7 @@ static void help(void)
            "  stick <l|r> <x> <y>           -100..100, up/right positive; stick off\n"
            "  amiibo load <hex> | amiibo tap | amiibo remove | amiibo clear\n"
            "  pair                          forget console, enter pairing mode\n"
+           "  disconnect | connect          drop the Switch link and stay off / connect again\n"
            "  type <pro|left|right>         change controller type (reboots, re-pair)\n"
            "  wifi | wifi on | wifi off     Wi-Fi + phone page (saved, off by default)\n"
            "  wifi <ssid> [password] | wifi forget   home network (reboots)\n"
@@ -212,6 +213,10 @@ static void execute(char *line)
         cmd_amiibo(a1, save && *save ? save : NULL);
     } else if (!strcasecmp(cmd, "pair")) {
         bt_hid_start_pairing();
+    } else if (!strcasecmp(cmd, "disconnect")) {
+        bt_hid_set_link(false);
+    } else if (!strcasecmp(cmd, "connect")) {
+        bt_hid_set_link(true);
     } else if (!strcasecmp(cmd, "type") && a1) {
         jc_type_t t;
         if (!strcasecmp(a1, "pro")) {

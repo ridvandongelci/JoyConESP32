@@ -553,10 +553,10 @@ void controller_get_colors(jc_colors_t *out, bool *custom)
 
 void controller_print_status(void)
 {
-    static const char *states[] = {"starting", "pairing", "reconnecting", "connected"};
+    static const char *states[] = {"starting", "pairing", "reconnecting", "connected", "off"};
     bt_hid_state_t st = bt_hid_get_state();
     printf("type:        %s\n", jc_type_name(s_type));
-    printf("bluetooth:   %s\n", st <= BT_HID_STATE_CONNECTED ? states[st] : "?");
+    printf("bluetooth:   %s\n", st <= BT_HID_STATE_OFF ? states[st] : "?");
     printf("report mode: 0x%02x\n", s_ctx.input_mode);
     printf("player LEDs: 0x%02x\n", s_ctx.player_lights);
     printf("pacing:      every %lu ms%s\n",

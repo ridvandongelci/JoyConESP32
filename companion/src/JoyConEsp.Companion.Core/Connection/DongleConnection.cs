@@ -261,6 +261,10 @@ public sealed class DongleConnection : IDongleConnection
     public Task StartPairingAsync(CancellationToken ct = default) => CommandAsync(MessageType.Pair, [], ct);
 
     /// <inheritdoc />
+    public Task SetLinkEnabledAsync(bool enabled, CancellationToken ct = default) =>
+        CommandAsync(MessageType.SetLink, Payloads.EncodeBool(enabled), ct);
+
+    /// <inheritdoc />
     public Task SetControllerTypeAsync(ControllerType type, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(type))
@@ -608,6 +612,7 @@ public sealed class DongleConnection : IDongleConnection
         MessageType.AmiiboRead => "read amiibo",
         MessageType.Pair => "pairing",
         MessageType.SetType => "change controller type",
+        MessageType.SetLink => "connect or disconnect",
         MessageType.FactoryReset => "factory reset",
         MessageType.SetWifi => "Wi-Fi setting",
         MessageType.SetColors or MessageType.GetColors => "colors",

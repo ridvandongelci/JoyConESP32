@@ -42,6 +42,7 @@ public sealed class InputEngine : IInputEngine
     private readonly Win32CaptureHost _host;
     private readonly XInputPoller _pads;
     private readonly HidGamepadSource _hidPads;
+    private uint _padHeld;
     private readonly InputSnapshot _snapshot = new();
     private readonly MappingEvaluator _evaluator;
     private readonly MacroRecorder _recorder = new();
@@ -199,6 +200,9 @@ public sealed class InputEngine : IInputEngine
         }
         PushInputs();
     }
+
+    /// <inheritdoc />
+    public uint GamepadButtonsHeld => Volatile.Read(ref _padHeld);
 
     /// <inheritdoc />
     public IReadOnlyList<GamepadInfo> GetGamepads() => [.. _pads.Gamepads, .. _hidPads.Gamepads];
@@ -397,6 +401,10 @@ public sealed class InputEngine : IInputEngine
         }
         _snapshot.Gamepad = pad;
         _snapshot.Timestamp = now;
+        uint held = pad.Connected ? pad.Buttons : 0;
+        if (pad.LeftTrigger > gp.TriggerThreshold) held |= GamepadState.Bit(GamepadButton.LeftTrigger);
+        if (pad.RightTrigger > gp.TriggerThreshold) held |= GamepadState.Bit(GamepadButton.RightTrigger);
+        Volatile.Write(ref _padHeld, held);
 
         var output = _evaluator.Evaluate(_snapshot, now);
 

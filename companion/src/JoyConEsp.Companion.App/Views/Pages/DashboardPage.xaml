@@ -82,6 +82,19 @@
             </StackPanel>
         </Border>
 
+        <Border Style="{StaticResource BannerInfo}" Visibility="{Binding Status.IsLinkOff, Converter={StaticResource VisibleWhen}}">
+            <Grid>
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="PlugDisconnected24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Disconnected from the Switch" Style="{StaticResource CardTitle}" />
+                        <TextBlock Text="The board won't reconnect by itself until you press Connect (or restart it)." Style="{StaticResource Caption}" />
+                    </StackPanel>
+                </StackPanel>
+                <ui:Button Content="Connect" Appearance="Primary" Icon="{ui:SymbolIcon PlugConnected24}" HorizontalAlignment="Right" Command="{Binding ConnectCommand}" />
+            </Grid>
+        </Border>
+
         <Border Style="{StaticResource BannerInfo}" Visibility="{Binding Installer.IsInstalling, Converter={StaticResource VisibleWhen}}">
             <StackPanel>
                 <TextBlock Text="{Binding Installer.StageText}" Style="{StaticResource CardTitle}" />
@@ -151,8 +164,32 @@
                 </Border>
             </StackPanel>
 
-            <!-- Right: status, profile, amiibo -->
+            <!-- Right: controller, status, profile, amiibo -->
             <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Surface}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Controller" Style="{StaticResource CardTitle}" Margin="0,0,0,8" />
+                        <TextBlock Text="Plays as" Style="{StaticResource Label}" />
+                        <ComboBox ItemsSource="{Binding ControllerChoices}" SelectedItem="{Binding SelectedController}" DisplayMemberPath="Name"
+                                  IsEnabled="{Binding Status.IsConnected}" Margin="0,2,0,8" AutomationProperties.Name="Controller type"
+                                  ToolTip="Changing it restarts the board; pair it again from Change Grip/Order on the Switch" />
+                        <StackPanel Visibility="{Binding IsJoyCon, Converter={StaticResource VisibleWhen}}">
+                            <TextBlock Text="Held" Style="{StaticResource Label}" />
+                            <ComboBox ItemsSource="{Binding GripChoices}" SelectedItem="{Binding SelectedGrip}" DisplayMemberPath="Name"
+                                      Margin="0,2,0,8" AutomationProperties.Name="How the Joy-Con is held"
+                                      ToolTip="Sideways: your keyboard and gamepad controls are turned to fit one Joy-Con. Upright: sent as they are." />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <ui:Button Content="Disconnect" Icon="{ui:SymbolIcon PlugDisconnected24}" Command="{Binding DisconnectCommand}"
+                                       Visibility="{Binding Status.IsLinkOff, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}"
+                                       ToolTip="Disconnect from the Switch and stay disconnected until you press Connect" />
+                            <ui:Button Content="Connect" Appearance="Primary" Icon="{ui:SymbolIcon PlugConnected24}" Command="{Binding ConnectCommand}"
+                                       Visibility="{Binding Status.IsLinkOff, Converter={StaticResource VisibleWhen}}"
+                                       ToolTip="Connect to the Switch again" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource Surface}">
                     <StackPanel>
                         <TextBlock Text="Status" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
@@ -169,11 +206,12 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Text="Board" Style="{StaticResource Label}" Margin="0,4" />
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Status.ConnectionText}" Style="{StaticResource Value}" Margin="0,4" />
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Status.BoardText}" Style="{StaticResource Value}" Margin="0,4" />
                             <TextBlock Grid.Row="1" Text="Firmware" Style="{StaticResource Label}" Margin="0,4" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Status.FirmwareVersion}" Style="{StaticResource Value}" Margin="0,4" />
                             <TextBlock Grid.Row="2" Text="Switch" Style="{StaticResource Label}" Margin="0,4" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Status.BluetoothText}" Style="{StaticResource Value}" Margin="0,4" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Status.SwitchShortText}" Style="{StaticResource Value}" Margin="0,4"
+                                       ToolTip="{Binding Status.BluetoothText}" />
                             <TextBlock Grid.Row="3" Text="Player" Style="{StaticResource Label}" Margin="0,6" VerticalAlignment="Center" />
                             <controls:PlayerLights Grid.Row="3" Grid.Column="1" Leds="{Binding Status.Leds}" VerticalAlignment="Center" Margin="0,6" />
                             <TextBlock Grid.Row="4" Text="Mode" Style="{StaticResource Label}" Margin="0,4" />

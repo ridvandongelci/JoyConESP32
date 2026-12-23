@@ -31,7 +31,7 @@ public sealed class DongleConnectionTests : IAsyncLifetime
         Assert.Equal(SimulatedDevice.PortName, conn.PortName);
         Assert.Equal("02:4A:43:45:53:50", conn.Info.BluetoothAddress);
         Assert.Equal(1, conn.Info.ProtocolVersion);
-        Assert.Equal((DeviceCapabilities)0x3F, conn.Info.Capabilities);
+        Assert.Equal((DeviceCapabilities)0x7F, conn.Info.Capabilities);
         Assert.Equal(ControllerType.Pro, conn.Info.ControllerType);
         Assert.Equal(500, conn.Info.InputTimeoutMs);
         Assert.NotNull(conn.LastStatus);
@@ -126,6 +126,19 @@ public sealed class DongleConnectionTests : IAsyncLifetime
         await using DongleConnection conn = await ConnectAsync();
         TimeSpan uptime = await conn.PingAsync();
         Assert.True(uptime > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task Disconnect_stays_off_until_connect()
+    {
+        await using DongleConnection conn = await ConnectAsync();
+        Assert.True(await TestUtil.WaitUntilAsync(() => conn.LastStatus?.BluetoothState == BluetoothState.Connected));
+
+        await conn.SetLinkEnabledAsync(false);
+        Assert.True(await TestUtil.WaitUntilAsync(() => conn.LastStatus?.BluetoothState == BluetoothState.Off));
+
+        await conn.SetLinkEnabledAsync(true);
+        Assert.True(await TestUtil.WaitUntilAsync(() => conn.LastStatus?.BluetoothState == BluetoothState.Connected));
     }
 
     [Fact]

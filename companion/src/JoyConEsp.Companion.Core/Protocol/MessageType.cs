@@ -54,6 +54,9 @@ public enum MessageType : byte
     /// <summary>Reads the colours. Answer: COLORS.</summary>
     GetColors = 0x36,
 
+    /// <summary>Drops the Switch link and stays off (0), or connects again (1). Answer: ACK.</summary>
+    SetLink = 0x37,
+
     /// <summary>Generic answer: cmd:u8, status:u8.</summary>
     Ack = 0x80,
 

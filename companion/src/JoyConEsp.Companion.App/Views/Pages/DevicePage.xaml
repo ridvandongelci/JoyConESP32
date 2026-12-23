@@ -368,6 +368,21 @@
                 </Grid>
                 <Separator Margin="0,4" />
 
+                <Grid Style="{StaticResource SettingRow}">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,180,0">
+                        <TextBlock Text="Connection to the Switch" Style="{StaticResource Body}" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Disconnect to free the player slot without unplugging the board. It stays disconnected until you press Connect, or the board restarts." />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <ui:Button Content="Disconnect" Icon="{ui:SymbolIcon PlugDisconnected24}" Command="{Binding DisconnectCommand}"
+                                   Visibility="{Binding Status.IsLinkOff, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                        <ui:Button Content="Connect" Appearance="Primary" Icon="{ui:SymbolIcon PlugConnected24}" Command="{Binding ConnectCommand}"
+                                   Visibility="{Binding Status.IsLinkOff, Converter={StaticResource VisibleWhen}}" />
+                    </StackPanel>
+                </Grid>
+                <Separator Margin="0,4" />
+
                 <Grid Style="{StaticResource SettingRow}" Visibility="{Binding SupportsWifi, Converter={StaticResource VisibleWhen}}">
                     <StackPanel VerticalAlignment="Center" Margin="0,0,180,0">
                         <TextBlock Text="Board Wi-Fi page" Style="{StaticResource Body}" />

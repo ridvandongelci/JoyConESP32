@@ -11,6 +11,7 @@ typedef enum {
     BT_HID_STATE_PAIRING,       /* discoverable, waiting for a console */
     BT_HID_STATE_RECONNECTING,  /* paging the last console */
     BT_HID_STATE_CONNECTED,
+    BT_HID_STATE_OFF,           /* disconnected on request: no connections until bt_hid_set_link(true) */
 } bt_hid_state_t;
 
 /* All callbacks run in the Bluedroid task: copy what you need and return. */
@@ -43,6 +44,16 @@ bool bt_hid_send(uint8_t report_id, const uint8_t *data, uint16_t len);
 void bt_hid_start_pairing(void);
 
 bt_hid_state_t bt_hid_get_state(void);
+
+/* false: drops the link to the console (if any) and stays disconnected,
+ * neither paging the console nor accepting it, until called with true or
+ * the board restarts. true: connects again (pages the paired console, or
+ * becomes discoverable if none is paired). Pairing also turns the link on.
+ * Thread safe. */
+void bt_hid_set_link(bool on);
+
+/* False while the link is off on request (bt_hid_set_link(false)). */
+bool bt_hid_link_on(void);
 
 /* Paired console's address (big endian, as printed). Returns false and
  * zeros if none is paired. Thread safe. */

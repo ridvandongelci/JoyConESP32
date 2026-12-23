@@ -92,7 +92,7 @@
                         <TextBlock Text="{Binding RecordingText}" Style="{StaticResource Body}" Foreground="{StaticResource CaptureBrush}"
                                    VerticalAlignment="Center" FontWeight="SemiBold" />
                     </StackPanel>
-                    <ui:Button Content="Bind to a key…" HorizontalAlignment="Right" Command="{Binding BindToKeyCommand}"
+                    <ui:Button Content="Bind to a key…" HorizontalAlignment="Right" Command="{Binding BindToKeyCommand}" IsEnabled="{Binding HasSelection}"
                                ToolTip="Macros are bound on the Controls page, Shortcuts and macros tab" />
                 </Grid>
             </Border>

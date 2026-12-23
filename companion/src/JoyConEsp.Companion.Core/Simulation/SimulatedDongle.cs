@@ -47,6 +47,7 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
     // Persistent board state
     private ControllerType _type;
     private bool _paired;
+    private bool _linkOff;
     private byte[]? _amiibo;
     private bool _amiiboOnReader;
     private bool _wifi;
@@ -454,6 +455,7 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
         _rumble = 0;
         _btPhaseStarted = Now + _options.BootDelay;
         _pairingMode = !_paired;
+        _linkOff = false; // not saved: a restart connects again
         _reportsSent = 0;
         _reportsFailed = 0;
         RebootCount++;
@@ -563,6 +565,11 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
         if (t < TimeSpan.FromMilliseconds(500))
         {
             return BluetoothState.Starting;
+        }
+
+        if (_linkOff)
+        {
+            return BluetoothState.Off;
         }
 
         if (_pairingMode)
@@ -828,7 +835,30 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
                 }
 
                 break;
+            case MessageType.SetLink:
+                if (f.Payload.Length != 1)
+                {
+                    Ack(f, AckStatus.BadLength);
+                }
+                else if (f.Payload[0] > 1)
+                {
+                    Ack(f, AckStatus.BadArgument);
+                }
+                else
+                {
+                    bool off = f.Payload[0] == 0;
+                    if (off != _linkOff)
+                    {
+                        _linkOff = off;
+                        _btPhaseStarted = Now - TimeSpan.FromMilliseconds(500); // reconnects after the usual delay
+                    }
+
+                    Ack(f, AckStatus.Ok);
+                }
+
+                break;
             case MessageType.Pair:
+                _linkOff = false;
                 _paired = false;
                 _pairingMode = true;
                 _btPhaseStarted = Now - TimeSpan.FromMilliseconds(500);
@@ -932,7 +962,7 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
         IdfVersion = "v5.5.7",
         BluetoothAddress = _options.BluetoothAddress,
         ControllerType = _type,
-        Capabilities = (DeviceCapabilities)0x3F,
+        Capabilities = (DeviceCapabilities)0x7F,
         MaxPayload = ProtocolConstants.MaxPayload,
         InputTimeoutMs = (int)_options.InputTimeout.TotalMilliseconds,
     };

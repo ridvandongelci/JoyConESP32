@@ -11,7 +11,7 @@ namespace JoyConEsp.Companion.App.Services;
 /// <summary>
 /// Glue between input and the board:
 /// <list type="bullet">
-/// <item>input engine → board (SendInput on the input thread; it never blocks);</item>
+/// <item>input engine → board (SendInput on the input thread; it never blocks), adapted to a single Joy-Con if the board is one;</item>
 /// <item>board rumble → gamepad rumble;</item>
 /// <item>binding actions (next/previous profile, amiibo toggle, capture toggle);</item>
 /// <item>amiibo auto-tap while a game scans, or a notification with quick actions;</item>
@@ -29,12 +29,14 @@ public sealed class ControllerPipeline : IHostedService
     private readonly INotificationService _notify;
     private readonly IAppShell _shell;
     private readonly ILogger<ControllerPipeline> _log;
+    private readonly ControllerLinkService _link;
     private bool _wasScanning;
     private bool _autoPlaced;
 
     public ControllerPipeline(IInputEngine engine, IDongleManager dongle, ProfileManager profiles, AmiiboController amiibo,
-        IAmiiboLibrary library, ISettingsStore settings, INotificationService notify, IAppShell shell, ILogger<ControllerPipeline> log)
+        IAmiiboLibrary library, ISettingsStore settings, INotificationService notify, IAppShell shell, ControllerLinkService link, ILogger<ControllerPipeline> log)
     {
+        _link = link;
         _engine = engine;
         _dongle = dongle;
         _profiles = profiles;
@@ -71,7 +73,7 @@ public sealed class ControllerPipeline : IHostedService
         return Task.CompletedTask;
     }
 
-    private void OnInputChanged(object? sender, ControllerInput input) => _dongle.SendInput(input);
+    private void OnInputChanged(object? sender, ControllerInput input) => _dongle.SendInput(_link.Adapt(input));
 
     private void OnRumbleChanged(object? sender, float amplitude) => _engine.SetRumble(amplitude);
 
