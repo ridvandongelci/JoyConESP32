@@ -108,7 +108,7 @@ public sealed class TrayService : IDisposable
         var s = _dongle.Status;
         return _dongle.State switch
         {
-            DongleState.Connected when s is not null => HelpText.BluetoothText(s.BluetoothState, s.Flags, s.PlayerNumber),
+            DongleState.Connected when s is not null => HelpText.BluetoothText(s.BluetoothState, s.Flags, s.PlayerNumber, s.IsSetUp),
             DongleState.Connected => "Board connected",
             DongleState.Connecting => "Connecting to the board…",
             DongleState.NeedsFirmware => "The board needs firmware",

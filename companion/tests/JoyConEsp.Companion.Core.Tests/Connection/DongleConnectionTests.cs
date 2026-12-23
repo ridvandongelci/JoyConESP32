@@ -260,6 +260,7 @@ public sealed class DongleConnectionTests : IAsyncLifetime
     public async Task Input_is_coalesced_to_at_most_one_frame_per_8ms()
     {
         await using DongleConnection conn = await ConnectAsync();
+        long sentBefore = conn.InputReportsSent; // only count frames sent inside the timed window
         var sw = Stopwatch.StartNew();
         int calls = 0;
         while (sw.ElapsedMilliseconds < 300)
@@ -273,8 +274,9 @@ public sealed class DongleConnectionTests : IAsyncLifetime
             }
         }
 
+        // Count first, then read the clock, so a frame sent in between can't exceed the bound.
+        long sent = conn.InputReportsSent - sentBefore;
         long elapsed = sw.ElapsedMilliseconds;
-        long sent = conn.InputReportsSent;
         Assert.True(calls > 1000, $"only {calls} calls");
         Assert.InRange(sent, 5, (elapsed / 8) + 3);
 

@@ -165,6 +165,12 @@ public sealed record DeviceStatus
 
     public bool Has(DeviceStatusFlags f) => (Flags & f) == f;
 
+    /// <summary>
+    /// The Switch has set the controller up: it sets the player lights (lit or flashing) once it has,
+    /// so a Bluetooth link with no lights means the Switch connected but hasn't talked to the board yet.
+    /// </summary>
+    public bool IsSetUp => BluetoothState == BluetoothState.Connected && PlayerLights != 0;
+
     /// <summary>Player number 1-4 from the lit LEDs, or null while flashing or unassigned.</summary>
     public int? PlayerNumber => (PlayerLights & 0x0F) switch
     {

@@ -80,6 +80,13 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
     private bool _haveAbs;
     private int _lastAbsX, _lastAbsY;
     private long _hookKbTick, _rawKbTick, _hookMouseBtnTick, _rawMouseBtnTick;
+    private ushort _lastRawVk; // the key that last moved _rawKbTick (for the watchdog's log)
+    // Best knowledge of which keys are down, written by whichever of the hook and raw input saw the
+    // event (raw input never sees what the hook swallows). Used for the hotkey's modifiers, and by
+    // raw input to find the hotkey itself while the hook is dead.
+    private readonly bool[] _rawKey = new bool[256];
+    private long _lastHotkeyTick = long.MinValue / 2;
+    private const long HotkeyDebounceMs = 500; // one press seen by both the hook and raw input
     private int _timerCount;
     private long _lastHookWarningTick = long.MinValue / 2;
 
@@ -333,6 +340,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         _sessionLocked = locked;
         _log.LogInformation("Session {State}.", locked ? "locked" : "unlocked");
         ResetPhysicalState();
+        Array.Clear(_rawKey); // keys released while locked were never seen
         Recompute();
     }
 
@@ -352,6 +360,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         _secureDesktop = secure;
         _log.LogInformation("Input desktop is now {Desktop}.", secure ? "a secure desktop (UAC / Ctrl+Alt+Del / lock screen)" : "the user's desktop");
         ResetPhysicalState();
+        Array.Clear(_rawKey); // e.g. Ctrl+Alt released on the Ctrl+Alt+Del screen
         Recompute();
     }
 
@@ -384,6 +393,8 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
 
         if (_kbHook != 0 && _rawKbTick - _hookKbTick > WatchdogLagMs)
         {
+            _log.LogDebug("Keyboard hook watchdog: raw input saw VKey 0x{Vk:X2} but the hook has been silent for {Ms} ms.",
+                _lastRawVk, _rawKbTick - _hookKbTick);
             LogHookReinstall("keyboard");
             Native.UnhookWindowsHookEx(_kbHook);
             Volatile.Write(ref _kbHook, 0);
@@ -585,6 +596,8 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         if ((uint)vk >= 255 || vk == 0) return false;
         bool down = (k->flags & Native.LLKHF_UP) == 0;
         bool wasDown = _physKey[vk];
+        // Raw input won't see this event if it's swallowed below, so keep its view of the key in step.
+        _rawKey[vk] = down;
         _physKey[vk] = down;
         if (_feeding) _shared.SetKey(vk, down);
 
@@ -619,10 +632,10 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         }
 
         var cfg = Volatile.Read(ref _config);
-        if (!wasDown && vk == cfg.HotkeyVk && CurrentModifiers() == cfg.HotkeyModifiers)
+        if (!wasDown && vk == cfg.HotkeyVk && ModifiersMatch(CurrentModifiers(), cfg.HotkeyModifiers))
         {
             _swallowedKey[vk] = true;
-            Native.PostMessageW(_hwnd, WM_APP_HOTKEY, 0, 0);
+            TriggerHotkey();
             return true;
         }
 
@@ -721,14 +734,36 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         return notches;
     }
 
-    private ModifierKeys CurrentModifiers()
+    /// <summary>
+    /// From <see cref="_rawKey"/>, which both the hook and raw input keep up to date: it survives a hook
+    /// reinstall (modifiers held at that moment still count) and keeps working while the hook is dead.
+    /// </summary>
+    private ModifierKeys CurrentModifiers() => ModifiersOf(_rawKey);
+
+    private static ModifierKeys ModifiersOf(bool[] keys)
     {
         var m = ModifierKeys.None;
-        if (_physKey[VirtualKey.LeftControl] || _physKey[VirtualKey.RightControl]) m |= ModifierKeys.Control;
-        if (_physKey[VirtualKey.LeftAlt] || _physKey[VirtualKey.RightAlt]) m |= ModifierKeys.Alt;
-        if (_physKey[VirtualKey.LeftShift] || _physKey[VirtualKey.RightShift]) m |= ModifierKeys.Shift;
-        if (_physKey[VirtualKey.LeftWin] || _physKey[VirtualKey.RightWin]) m |= ModifierKeys.Windows;
+        if (keys[VirtualKey.LeftControl] || keys[VirtualKey.RightControl]) m |= ModifierKeys.Control;
+        if (keys[VirtualKey.LeftAlt] || keys[VirtualKey.RightAlt]) m |= ModifierKeys.Alt;
+        if (keys[VirtualKey.LeftShift] || keys[VirtualKey.RightShift]) m |= ModifierKeys.Shift;
+        if (keys[VirtualKey.LeftWin] || keys[VirtualKey.RightWin]) m |= ModifierKeys.Windows;
         return m;
+    }
+
+    /// <summary>
+    /// The hotkey's modifiers are all held. Extra ones are allowed, so a held Shift (mapped to a
+    /// button while playing) doesn't stop the hotkey; a hotkey without modifiers needs none held.
+    /// </summary>
+    internal static bool ModifiersMatch(ModifierKeys held, ModifierKeys wanted) =>
+        wanted == ModifierKeys.None ? held == ModifierKeys.None : (held & wanted) == wanted;
+
+    /// <summary>Capture thread: the hook or raw input saw the hotkey. One press can reach both; it counts once.</summary>
+    private void TriggerHotkey()
+    {
+        long now = Environment.TickCount64;
+        if (now - _lastHotkeyTick < HotkeyDebounceMs) return;
+        _lastHotkeyTick = now;
+        Native.PostMessageW(_hwnd, WM_APP_HOTKEY, 0, 0);
     }
 
     /// <summary>Resolves generic Shift/Ctrl/Alt to the sided codes.</summary>
@@ -809,13 +844,30 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
 
     private void OnRawKeyboard(RAWKEYBOARD* k)
     {
-        _rawKbTick = Environment.TickCount64;
-        if (!_feeding) return;
         int vk = k->VKey;
-        if (vk is 0 or 0xFF) return; // fake keys from escape sequences
+        // Filler events from escape sequences (some laptop keyboards send them for Fn and hotkeys too).
+        // The hook never sees these, so they mustn't count as raw activity for the watchdog.
+        if (vk is 0 or 0xFF) return;
+        _rawKbTick = Environment.TickCount64;
+        _lastRawVk = (ushort)vk;
         bool e0 = (k->Flags & Native.RI_KEY_E0) != 0;
         vk = NormalizeVk(vk, k->MakeCode, e0);
+        if ((uint)vk >= 255) return;
         bool up = (k->Flags & Native.RI_KEY_BREAK) != 0;
+        bool wasDown = _rawKey[vk];
+        _rawKey[vk] = !up;
+
+        // A live hook swallows the hotkey, so raw input only sees it when the hook missed it: the hook
+        // was removed by Windows, or is too slow to answer in time. Toggle from here instead.
+        var cfg = Volatile.Read(ref _config);
+        if (!up && !wasDown && vk == cfg.HotkeyVk && ModifiersMatch(CurrentModifiers(), cfg.HotkeyModifiers)
+            && Volatile.Read(ref _listen) is not { IsCompleted: false })
+        {
+            _log.LogDebug("Capture toggle hotkey seen by raw input (the keyboard hook missed it).");
+            TriggerHotkey();
+        }
+
+        if (!_feeding) return;
         // The hook (if alive) has already set this; this only matters when the hook is gone.
         _shared.SetKey(vk, !up);
     }

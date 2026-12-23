@@ -759,6 +759,11 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         }
         switch (Status.BluetoothState)
         {
+            case BluetoothState.Connected when !Status.IsSwitchSetUp:
+                PairState = PairState.Waiting;
+                PairTitle = "Found your Switch…";
+                PairMessage = "The Switch is setting the controller up. Keep the Change Grip/Order screen open; this takes a few seconds.";
+                break;
             case BluetoothState.Connected:
                 PairState = PairState.Connected;
                 PairTitle = Status.PlayerNumber is int p ? $"Connected as Player {p}!" : "Connected to your Switch!";
@@ -782,7 +787,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     private void OnStatusPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (Step == OnboardingStep.Pair && e.PropertyName is nameof(AppStatus.BluetoothState) or nameof(AppStatus.IsConnected)
-                or nameof(AppStatus.PlayerNumber) or nameof(AppStatus.IsReconnectPaused))
+                or nameof(AppStatus.PlayerNumber) or nameof(AppStatus.IsSwitchSetUp) or nameof(AppStatus.IsReconnectPaused))
             UpdatePairState();
 
         if (Step == OnboardingStep.ControllerType && e.PropertyName is nameof(AppStatus.IsConnected) && !IsRestarting)

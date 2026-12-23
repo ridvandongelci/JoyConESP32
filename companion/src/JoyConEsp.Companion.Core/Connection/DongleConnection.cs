@@ -799,7 +799,15 @@ public sealed class DongleConnection : IDongleConnection
                 TimeSpan since = lastSentAt == 0 ? TimeSpan.MaxValue : _time.GetElapsedTime(lastSentAt);
                 if (since < _options.MinInputInterval)
                 {
-                    await Task.Delay(_options.MinInputInterval - since, _time, ct).ConfigureAwait(false);
+                    // Timers run on a millisecond tick and can wake a little early: wait until the
+                    // full interval has really passed.
+                    do
+                    {
+                        TimeSpan left = _options.MinInputInterval - since;
+                        await Task.Delay(left < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : left, _time, ct).ConfigureAwait(false);
+                        since = _time.GetElapsedTime(lastSentAt);
+                    }
+                    while (since < _options.MinInputInterval);
                     report = CurrentReport(); // coalesce whatever arrived meanwhile
                     if (report.IsNeutral && lastSentNeutral)
                     {

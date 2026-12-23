@@ -88,6 +88,17 @@ public class PayloadTests
         Assert.Throws<ProtocolException>(() => Payloads.DecodeStatus(p.AsSpan(0, 28)));
     }
 
+    [Theory]
+    [InlineData(BluetoothState.Connected, 0x00, false)] // linked, but the Switch hasn't set the controller up
+    [InlineData(BluetoothState.Connected, 0x01, true)]
+    [InlineData(BluetoothState.Connected, 0xF0, true)]  // flashing on Change Grip/Order
+    [InlineData(BluetoothState.Pairing, 0x01, false)]
+    public void Status_is_set_up_once_the_Switch_sets_player_lights(BluetoothState state, byte lights, bool setUp)
+    {
+        DeviceStatus s = SampleStatus() with { BluetoothState = state, PlayerLights = lights };
+        Assert.Equal(setUp, s.IsSetUp);
+    }
+
     [Fact]
     public void Status_zero_host_address_is_null()
     {

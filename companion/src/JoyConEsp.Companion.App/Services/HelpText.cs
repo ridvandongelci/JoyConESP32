@@ -53,7 +53,7 @@ public static class HelpText
         _ => stage.ToString(),
     };
 
-    public static string BluetoothText(BluetoothState state, DeviceStatusFlags flags, int? player)
+    public static string BluetoothText(BluetoothState state, DeviceStatusFlags flags, int? player, bool setUp = true)
     {
         if ((flags & DeviceStatusFlags.ReconnectPaused) != 0)
             return "Switch is asleep";
@@ -62,6 +62,7 @@ public static class HelpText
             BluetoothState.Starting => "Starting Bluetooth…",
             BluetoothState.Pairing => "Waiting to pair — open Change Grip/Order on the Switch",
             BluetoothState.Reconnecting => "Looking for your Switch (it must be awake)",
+            BluetoothState.Connected when !setUp => "Linked to the Switch, waiting for it to set the controller up",
             BluetoothState.Connected => player is int p ? $"Connected to the Switch · Player {p}" : "Connected to the Switch",
             _ => state.ToString(),
         };

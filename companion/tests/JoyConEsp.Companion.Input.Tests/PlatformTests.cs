@@ -44,6 +44,18 @@ public class PlatformTests
     }
 
     [Theory]
+    [InlineData(ModifierKeys.Control | ModifierKeys.Alt, ModifierKeys.Control | ModifierKeys.Alt, true)]
+    [InlineData(ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, ModifierKeys.Control | ModifierKeys.Alt, true)] // Shift held for L
+    [InlineData(ModifierKeys.Control, ModifierKeys.Control | ModifierKeys.Alt, false)]
+    [InlineData(ModifierKeys.None, ModifierKeys.Control | ModifierKeys.Alt, false)]
+    [InlineData(ModifierKeys.None, ModifierKeys.None, true)]
+    [InlineData(ModifierKeys.Shift, ModifierKeys.None, false)]
+    public void HotkeyAllowsExtraHeldModifiers(ModifierKeys held, ModifierKeys wanted, bool match)
+    {
+        Assert.Equal(match, Win32CaptureHost.ModifiersMatch(held, wanted));
+    }
+
+    [Theory]
     [InlineData(false, CaptureMode.Global, true, false, true, false, CaptureState.Off)]
     [InlineData(true, CaptureMode.Global, false, false, true, false, CaptureState.Active)]
     [InlineData(true, CaptureMode.Global, false, true, true, false, CaptureState.Suspended)]

@@ -93,6 +93,8 @@ public sealed partial class AppStatus : ObservableObject
     [ObservableProperty] private BluetoothState? _bluetoothState;
     [ObservableProperty] private int? _playerNumber;
     [ObservableProperty] private bool _isSwitchConnected;
+    /// <summary>Linked to the Switch and the Switch has set the controller up (see <see cref="DeviceStatus.IsSetUp"/>).</summary>
+    [ObservableProperty] private bool _isSwitchSetUp;
     [ObservableProperty] private bool _isPairing;
     [ObservableProperty] private bool _isPaired;
     [ObservableProperty] private bool _isReconnectPaused;
@@ -167,10 +169,11 @@ public sealed partial class AppStatus : ObservableObject
         BluetoothState = s?.BluetoothState;
         PlayerNumber = s?.BluetoothState == Device.BluetoothState.Connected ? s.PlayerNumber : null;
         IsSwitchConnected = s?.BluetoothState == Device.BluetoothState.Connected;
+        IsSwitchSetUp = s?.IsSetUp == true;
         IsPairing = s?.BluetoothState == Device.BluetoothState.Pairing;
         IsPaired = s?.Has(DeviceStatusFlags.Paired) == true;
         IsReconnectPaused = s?.Has(DeviceStatusFlags.ReconnectPaused) == true;
-        BluetoothText = s is null ? (IsConnected ? "Starting…" : "—") : HelpText.BluetoothText(s.BluetoothState, s.Flags, s.PlayerNumber);
+        BluetoothText = s is null ? (IsConnected ? "Starting…" : "—") : HelpText.BluetoothText(s.BluetoothState, s.Flags, s.PlayerNumber, s.IsSetUp);
         InputModeText = s is null || !IsSwitchConnected ? "—" : HelpText.InputModeText(s.InputMode);
         AmiiboLoaded = s?.Has(DeviceStatusFlags.AmiiboLoaded) == true;
         AmiiboOnReader = s?.Has(DeviceStatusFlags.AmiiboOnReader) == true;
@@ -199,6 +202,7 @@ public sealed partial class AppStatus : ObservableObject
             DongleState.Connected when IsReconnectPaused => ("Switch asleep", ConnectionKind.Warning),
             DongleState.Connected => s!.BluetoothState switch
             {
+                Device.BluetoothState.Connected when !IsSwitchSetUp => ("Setting up…", ConnectionKind.Pairing),
                 Device.BluetoothState.Connected => (PlayerNumber is int p ? $"Connected · Player {p}" : "Connected", ConnectionKind.Ok),
                 Device.BluetoothState.Pairing => ("Pairing…", ConnectionKind.Pairing),
                 Device.BluetoothState.Reconnecting => ("Looking for Switch…", ConnectionKind.Warning),
