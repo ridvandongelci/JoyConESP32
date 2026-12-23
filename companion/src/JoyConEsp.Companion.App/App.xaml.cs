@@ -32,6 +32,7 @@ public partial class App : Application
         _instance = instance;
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         CrashHandler.InstallDispatcherHandler(this);
+        ScrollChaining.Register();
         SessionEnding += (_, _) => _ = ExitAsync();
     }
 

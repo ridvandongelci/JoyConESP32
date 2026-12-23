@@ -10,8 +10,7 @@
                 mc:Ignorable="d"
                 d:DataContext="{d:DesignInstance Type=vm:DeviceViewModel}"
                 d:DesignWidth="1000" d:DesignHeight="1600"
-                Title="Device"
-                ScrollViewer.CanContentScroll="True">
+                Title="Device">
     <pages:PageBase.Resources>
         <Style x:Key="InfoLabel" TargetType="TextBlock" BasedOn="{StaticResource Label}">
             <Setter Property="Margin" Value="0,4,16,4" />

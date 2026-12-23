@@ -10,8 +10,7 @@
                 mc:Ignorable="d"
                 d:DataContext="{d:DesignInstance Type=vm:DashboardViewModel}"
                 d:DesignWidth="1000" d:DesignHeight="900"
-                Title="Dashboard"
-                ScrollViewer.CanContentScroll="True">
+                Title="Dashboard">
     <ScrollViewer Style="{StaticResource PageScroll}">
     <StackPanel>
         <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}" />
