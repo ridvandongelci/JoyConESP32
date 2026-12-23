@@ -21,6 +21,7 @@ public sealed class ControllerLinkService
     private readonly ILogger<ControllerLinkService> _log;
     private volatile int _type = (int)ControllerType.Pro;
     private volatile int _grip;
+    private bool _changingType; // UI thread only
 
     public ControllerLinkService(IDongleManager dongle, ISettingsStore settings, IDialogService dialogs, INotificationService notify, ILogger<ControllerLinkService> log)
     {
@@ -83,26 +84,46 @@ public sealed class ControllerLinkService
     /// <summary>Asks, then restarts the board as another controller type. Returns false if nothing changed.</summary>
     public async Task<bool> ChangeTypeAsync(ControllerType type)
     {
-        if (_dongle.Connection is not { } conn) return false;
-        var current = _dongle.Status?.ControllerType ?? conn.Info.ControllerType;
-        if (type == current) return false;
-        string name = HelpText.ControllerName(type);
-        string grip = type == ControllerType.Pro ? "" :
-            " Held sideways on its own, press SL and SR together there (L and R on your keyboard or gamepad do that).";
-        bool ok = await _dialogs.ConfirmAsync($"Switch to {name}?",
-            "The board disconnects and restarts as the new controller. The Switch remembers controllers by type, so pair it again: on the Switch, open Controllers › Change Grip/Order." + grip,
-            "Switch and restart", "Cancel").ConfigureAwait(true);
-        if (!ok) return false;
-        bool done = false;
-        await RunAsync("Couldn't change the controller type", async () =>
+        // One question at a time: a second request while one is open (another page, the tray, or an arrow
+        // key on a focused list) would queue a second restart behind it.
+        if (_changingType || CurrentType() is not { } current || type == current) return false;
+        _changingType = true;
+        try
         {
-            await conn.SetControllerTypeAsync(type).ConfigureAwait(true);
-            _log.LogInformation("Controller type changed to {Type}.", type);
-            _notify.Notify("Controller type changed", $"The board is restarting as a {name}. Pair it from Change Grip/Order on the Switch.", NotifyKind.Success);
-            done = true;
-        }).ConfigureAwait(true);
-        return done;
+            string name = HelpText.ControllerName(type);
+            string grip = type == ControllerType.Pro ? "" :
+                " Held sideways on its own, press SL and SR together there (L and R on your keyboard or gamepad do that).";
+            bool ok = await _dialogs.ConfirmAsync($"Switch to {name}?",
+                "The board disconnects and restarts as the new controller. The Switch remembers controllers by type, so pair it again: on the Switch, open Controllers › Change Grip/Order." + grip,
+                "Switch and restart", "Cancel").ConfigureAwait(true);
+            if (!ok) return false;
+            // Take the connection now, not before the question: the board may have restarted or been
+            // unplugged while it was open, which closes the old connection.
+            if (_dongle.Connection is not { } conn)
+            {
+                _notify.Notify("Couldn't change the controller type", "The board isn't connected. Plug it in and try again.", NotifyKind.Warning);
+                return false;
+            }
+            if (CurrentType() == type) return false;
+            bool done = false;
+            await RunAsync("Couldn't change the controller type", async () =>
+            {
+                await conn.SetControllerTypeAsync(type).ConfigureAwait(true);
+                _log.LogInformation("Controller type changed to {Type}.", type);
+                _notify.Notify("Controller type changed", $"The board is restarting as a {name}. Pair it from Change Grip/Order on the Switch.", NotifyKind.Success);
+                done = true;
+            }).ConfigureAwait(true);
+            return done;
+        }
+        finally
+        {
+            _changingType = false;
+        }
     }
+
+    /// <summary>The type the connected board plays as, or null when no board is connected.</summary>
+    private ControllerType? CurrentType() =>
+        _dongle.Connection is { } conn ? _dongle.Status?.ControllerType ?? conn.Info.ControllerType : null;
 
     private void RefreshType() =>
         _type = (int)(_dongle.Status?.ControllerType ?? _dongle.Info?.ControllerType ?? ControllerType.Pro);
