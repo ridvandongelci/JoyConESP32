@@ -2,7 +2,7 @@ using System.Text;
 
 namespace JoyConEsp.Companion.Input;
 
-/// <summary>Display names for inputs ("W", "Left Shift", "Mouse 4", "Wheel up", "Gamepad A").</summary>
+/// <summary>Display names for inputs ("W", "Left Shift", "Mouse 4", "Wheel up", "Gamepad LB/L").</summary>
 public static class InputNames
 {
     private static readonly Dictionary<int, string> s_keys = BuildKeyNames();
@@ -27,16 +27,24 @@ public static class InputNames
             WheelDirection.Right => "Wheel right",
             _ => $"Wheel {source.Code}",
         },
+        // Named by position with both the Xbox and the Switch label, since a Switch Pro Controller's
+        // bottom button (B) arrives as the Xbox bottom button (A).
         InputSourceKind.GamepadButton => "Gamepad " + (GamepadButton)source.Code switch
         {
-            GamepadButton.LeftShoulder => "LB",
-            GamepadButton.RightShoulder => "RB",
-            GamepadButton.LeftTrigger => "LT",
-            GamepadButton.RightTrigger => "RT",
+            GamepadButton.A => "bottom (A/B)",
+            GamepadButton.B => "right (B/A)",
+            GamepadButton.X => "left (X/Y)",
+            GamepadButton.Y => "top (Y/X)",
+            GamepadButton.LeftShoulder => "LB/L",
+            GamepadButton.RightShoulder => "RB/R",
+            GamepadButton.LeftTrigger => "LT/ZL",
+            GamepadButton.RightTrigger => "RT/ZR",
             GamepadButton.LeftThumb => "L-stick press",
             GamepadButton.RightThumb => "R-stick press",
-            GamepadButton.Back => "View",
-            GamepadButton.Start => "Menu",
+            GamepadButton.Back => "View/−",
+            GamepadButton.Start => "Menu/+",
+            GamepadButton.Guide => "Guide/Home",
+            GamepadButton.Share => "Share/Capture",
             GamepadButton.DPadUp => "D-pad ↑",
             GamepadButton.DPadDown => "D-pad ↓",
             GamepadButton.DPadLeft => "D-pad ←",

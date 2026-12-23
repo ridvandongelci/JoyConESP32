@@ -1,6 +1,6 @@
 namespace JoyConEsp.Companion.Input.Mapping;
 
-/// <summary>State of one gamepad (XInput layout), normalised.</summary>
+/// <summary>State of one gamepad (buttons by Xbox position), normalised.</summary>
 public struct GamepadState
 {
     /// <summary>A pad is connected (and selected by the profile's player index).</summary>
@@ -26,6 +26,12 @@ public struct GamepadState
 
     /// <summary>Right trigger 0..1.</summary>
     public float RightTrigger { get; set; }
+
+    /// <summary>
+    /// A Nintendo pad: its buttons already sit where the Switch's do, so they always map by position
+    /// (the "by letter" option is for Xbox pads, whose A and B are swapped).
+    /// </summary>
+    public bool NintendoLayout { get; set; }
 
     /// <summary>The bit for <paramref name="button"/> in <see cref="Buttons"/>.</summary>
     public static uint Bit(GamepadButton button) => 1u << (int)button;

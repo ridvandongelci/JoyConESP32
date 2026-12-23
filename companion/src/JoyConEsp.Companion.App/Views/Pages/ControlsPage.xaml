@@ -269,8 +269,9 @@
                             <Grid Style="{StaticResource SettingRow}">
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Use Xbox-compatible gamepads" Style="{StaticResource Body}" FontWeight="SemiBold" />
-                                    <TextBlock Text="Sticks, triggers and buttons pass straight through. Works alongside keyboard and mouse." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    <TextBlock Text="Use gamepads" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                    <TextBlock Text="Xbox, Switch Pro, PlayStation and most USB or Bluetooth gamepads. Sticks, triggers and buttons pass straight through, alongside keyboard and mouse." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding GamepadStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" FontWeight="SemiBold" />
                                 </StackPanel>
                                 <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding GamepadEnabled}" AutomationProperties.Name="Use gamepads" />
                             </Grid>
@@ -278,7 +279,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Match button positions" Style="{StaticResource Body}" FontWeight="SemiBold" />
-                                    <TextBlock Text="On: the bottom face button is the Switch's bottom button (B). Off: Xbox A = Switch A, by label." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    <TextBlock Text="On: the bottom face button is the Switch's bottom button (B). Off: Xbox A = Switch A, by label. Switch Pro Controllers always match." Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding GamepadMatchPositions}" AutomationProperties.Name="Match button positions" />
                             </Grid>
@@ -296,7 +297,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Rumble" Style="{StaticResource Body}" FontWeight="SemiBold" />
-                                    <TextBlock Text="Plays the Switch's rumble on your gamepad." Style="{StaticResource Caption}" />
+                                    <TextBlock Text="Plays the Switch's rumble on your gamepad (Xbox-compatible pads)." Style="{StaticResource Caption}" />
                                 </StackPanel>
                                 <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding GamepadRumble}" AutomationProperties.Name="Rumble" />
                             </Grid>

@@ -33,9 +33,8 @@
             <Setter Property="TextAlignment" Value="Center" />
         </Style>
         <Style x:Key="ShoulderLabel" TargetType="TextBlock" BasedOn="{StaticResource Label}">
-            <Setter Property="FontSize" Value="8.5" />
+            <Setter Property="FontSize" Value="10" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Width" Value="28" />
         </Style>
         <Style x:Key="Glyph" TargetType="Shape">
             <Setter Property="Tag" Value="glyph" />
@@ -59,16 +58,6 @@
         <Grid>
             <!-- ===================== Pro Controller ===================== -->
             <Canvas x:Name="ProCanvas" Width="362" Height="278">
-                <!-- Shoulders, behind the body: ZL/ZR at the back, L/R in front of them -->
-                <Rectangle x:Name="ProZL" Canvas.Left="22" Canvas.Top="2" Width="92" Height="30" RadiusX="14" RadiusY="14" Style="{StaticResource Btn}" />
-                <Rectangle x:Name="ProZR" Canvas.Left="245.6" Canvas.Top="2" Width="92" Height="30" RadiusX="14" RadiusY="14" Style="{StaticResource Btn}" />
-                <Rectangle x:Name="ProL" Canvas.Left="14" Canvas.Top="12" Width="104" Height="30" RadiusX="15" RadiusY="15" Style="{StaticResource Btn}" />
-                <Rectangle x:Name="ProR" Canvas.Left="241.6" Canvas.Top="12" Width="104" Height="30" RadiusX="15" RadiusY="15" Style="{StaticResource Btn}" />
-                <TextBlock Canvas.Left="54" Canvas.Top="1.5" Text="ZL" Style="{StaticResource ShoulderLabel}" />
-                <TextBlock Canvas.Left="277.6" Canvas.Top="1.5" Text="ZR" Style="{StaticResource ShoulderLabel}" />
-                <TextBlock Canvas.Left="52" Canvas.Top="12.5" Text="L" Style="{StaticResource ShoulderLabel}" />
-                <TextBlock Canvas.Left="279.6" Canvas.Top="12.5" Text="R" Style="{StaticResource ShoulderLabel}" />
-
                 <!-- Shadow, body (grip colour underneath), grips, face -->
                 <Path Data="{StaticResource ProOutline}" Fill="Black" Opacity="0.25" IsHitTestVisible="False">
                     <Path.RenderTransform><TranslateTransform X="4" Y="6" /></Path.RenderTransform>
@@ -87,6 +76,16 @@
                 <Path x:Name="ProFace" Clip="{StaticResource ProOutline}" IsHitTestVisible="False"
                       Data="M -12.4,11.8 L 372,11.8 L 372,95.5 L 334.8,98.6 C 303.8,129.6 279,173 269.7,199 L 89.9,199 C 80.6,173 55.8,129.6 24.8,98.6 L -12.4,95.5 Z" />
                 <Path Data="{StaticResource ProOutline}" Stroke="#40000000" StrokeThickness="1.5" IsHitTestVisible="False" />
+
+                <!-- Shoulders, drawn whole: ZL/ZR above the top edge, L/R on it -->
+                <Rectangle x:Name="ProZL" Canvas.Left="30" Canvas.Top="1" Width="84" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="30" Canvas.Top="5" Width="84" Text="ZL" Style="{StaticResource ShoulderLabel}" />
+                <Rectangle x:Name="ProZR" Canvas.Left="245.6" Canvas.Top="1" Width="84" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="245.6" Canvas.Top="5" Width="84" Text="ZR" Style="{StaticResource ShoulderLabel}" />
+                <Rectangle x:Name="ProL" Canvas.Left="18" Canvas.Top="25" Width="104" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="18" Canvas.Top="29" Width="104" Text="L" Style="{StaticResource ShoulderLabel}" />
+                <Rectangle x:Name="ProR" Canvas.Left="237.6" Canvas.Top="25" Width="104" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="237.6" Canvas.Top="29" Width="104" Text="R" Style="{StaticResource ShoulderLabel}" />
 
                 <!-- Left stick -->
                 <Ellipse Canvas.Left="46.6" Canvas.Top="57.2" Width="68" Height="68" Style="{StaticResource StickBase}" />
@@ -139,11 +138,6 @@
 
             <!-- ===================== Joy-Con (L) ===================== -->
             <Canvas x:Name="LeftCanvas" Width="144" Height="320" Visibility="Collapsed">
-                <Rectangle x:Name="JlZL" Canvas.Left="26" Canvas.Top="2" Width="76" Height="30" RadiusX="14" RadiusY="14" Style="{StaticResource Btn}" />
-                <Rectangle x:Name="JlL" Canvas.Left="16" Canvas.Top="12" Width="92" Height="30" RadiusX="15" RadiusY="15" Style="{StaticResource Btn}" />
-                <TextBlock Canvas.Left="50" Canvas.Top="1.5" Text="ZL" Style="{StaticResource ShoulderLabel}" />
-                <TextBlock Canvas.Left="48" Canvas.Top="12.5" Text="L" Style="{StaticResource ShoulderLabel}" />
-
                 <Path Data="{StaticResource LeftOutline}" Fill="Black" Opacity="0.25" IsHitTestVisible="False">
                     <Path.RenderTransform><TranslateTransform X="4" Y="6" /></Path.RenderTransform>
                 </Path>
@@ -156,6 +150,12 @@
                 <Rectangle Canvas.Left="116" Canvas.Top="30" Width="14" Height="278" RadiusX="4" RadiusY="4" Fill="{StaticResource RailBrush}" />
                 <Rectangle x:Name="JlSL" Canvas.Left="119" Canvas.Top="58" Width="8" Height="46" RadiusX="3" RadiusY="3" Style="{StaticResource Btn}" StrokeThickness="1" />
                 <Rectangle x:Name="JlSR" Canvas.Left="119" Canvas.Top="232" Width="8" Height="46" RadiusX="3" RadiusY="3" Style="{StaticResource Btn}" StrokeThickness="1" />
+
+                <!-- Shoulders, drawn whole -->
+                <Rectangle x:Name="JlZL" Canvas.Left="24" Canvas.Top="1" Width="54" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="24" Canvas.Top="5" Width="54" Text="ZL" Style="{StaticResource ShoulderLabel}" />
+                <Rectangle x:Name="JlL" Canvas.Left="18" Canvas.Top="25" Width="64" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="18" Canvas.Top="29" Width="64" Text="L" Style="{StaticResource ShoulderLabel}" />
 
                 <Ellipse x:Name="JlMinus" Canvas.Left="86" Canvas.Top="42" Width="18" Height="18" Style="{StaticResource Btn}" />
                 <Rectangle Canvas.Left="91" Canvas.Top="50" Width="8" Height="2" Style="{StaticResource Glyph}" />
@@ -183,11 +183,6 @@
 
             <!-- ===================== Joy-Con (R) ===================== -->
             <Canvas x:Name="RightCanvas" Width="144" Height="320" Visibility="Collapsed">
-                <Rectangle x:Name="JrZR" Canvas.Left="42" Canvas.Top="2" Width="76" Height="30" RadiusX="14" RadiusY="14" Style="{StaticResource Btn}" />
-                <Rectangle x:Name="JrR" Canvas.Left="36" Canvas.Top="12" Width="92" Height="30" RadiusX="15" RadiusY="15" Style="{StaticResource Btn}" />
-                <TextBlock Canvas.Left="66" Canvas.Top="1.5" Text="ZR" Style="{StaticResource ShoulderLabel}" />
-                <TextBlock Canvas.Left="68" Canvas.Top="12.5" Text="R" Style="{StaticResource ShoulderLabel}" />
-
                 <Path Data="{StaticResource RightOutline}" Fill="Black" Opacity="0.25" IsHitTestVisible="False">
                     <Path.RenderTransform><TranslateTransform X="4" Y="6" /></Path.RenderTransform>
                 </Path>
@@ -199,6 +194,12 @@
                 <Rectangle Canvas.Left="14" Canvas.Top="30" Width="14" Height="278" RadiusX="4" RadiusY="4" Fill="{StaticResource RailBrush}" />
                 <Rectangle x:Name="JrSL" Canvas.Left="17" Canvas.Top="58" Width="8" Height="46" RadiusX="3" RadiusY="3" Style="{StaticResource Btn}" StrokeThickness="1" />
                 <Rectangle x:Name="JrSR" Canvas.Left="17" Canvas.Top="232" Width="8" Height="46" RadiusX="3" RadiusY="3" Style="{StaticResource Btn}" StrokeThickness="1" />
+
+                <!-- Shoulders, drawn whole -->
+                <Rectangle x:Name="JrZR" Canvas.Left="66" Canvas.Top="1" Width="54" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="66" Canvas.Top="5" Width="54" Text="ZR" Style="{StaticResource ShoulderLabel}" />
+                <Rectangle x:Name="JrR" Canvas.Left="62" Canvas.Top="25" Width="64" Height="22" RadiusX="11" RadiusY="11" Style="{StaticResource Btn}" />
+                <TextBlock Canvas.Left="62" Canvas.Top="29" Width="64" Text="R" Style="{StaticResource ShoulderLabel}" />
 
                 <Ellipse x:Name="JrPlus" Canvas.Left="40" Canvas.Top="42" Width="18" Height="18" Style="{StaticResource Btn}" />
                 <Path Data="M 47.5,47 H 50.5 V 49.5 H 53 V 52.5 H 50.5 V 55 H 47.5 V 52.5 H 45 V 49.5 H 47.5 Z" Style="{StaticResource Glyph}" />

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using JoyConEsp.Companion.Input.Mapping;
 using JoyConEsp.Companion.Input.Platform;
+using JoyConEsp.Companion.Input.Platform.Hid;
 using JoyConEsp.Companion.Input.Platform.XInput;
 using JoyConEsp.Companion.Input.Profiles;
 using JoyConEsp.Companion.Switch;
@@ -11,8 +12,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace JoyConEsp.Companion.Input;
 
 /// <summary>
-/// The Windows input engine: keyboard/mouse capture (raw input + low-level hooks), XInput pads,
-/// the mapping evaluator and macros.
+/// The Windows input engine: keyboard/mouse capture (raw input + low-level hooks), gamepads (XInput,
+/// plus Switch Pro, PlayStation and generic HID pads read on their own threads), the mapping evaluator and macros.
 /// <para><b>Threads.</b> Two background threads are started by <see cref="Start"/>:</para>
 /// <list type="bullet">
 /// <item><b>Capture thread</b> (STA, message loop): raw input, hooks, cursor clip, session lock. Raises
@@ -40,6 +41,7 @@ public sealed class InputEngine : IInputEngine
     private readonly SharedInputState _shared = new();
     private readonly Win32CaptureHost _host;
     private readonly XInputPoller _pads;
+    private readonly HidGamepadSource _hidPads;
     private readonly InputSnapshot _snapshot = new();
     private readonly MappingEvaluator _evaluator;
     private readonly MacroRecorder _recorder = new();
@@ -79,6 +81,7 @@ public sealed class InputEngine : IInputEngine
         _host.HotkeyPressed += () => CaptureEnabled = !CaptureEnabled;
         _host.SetFilter(HookFilter.From(_profile));
         _pads = new XInputPoller(_log);
+        _hidPads = new HidGamepadSource(_log);
     }
 
     /// <inheritdoc />
@@ -146,6 +149,7 @@ public sealed class InputEngine : IInputEngine
         PushInputs();
         _host.SetConfig(HookConfig.From(Settings));
         _host.Start();
+        _hidPads.Start();
 
         _tickThread = new Thread(TickLoop)
         {
@@ -197,7 +201,7 @@ public sealed class InputEngine : IInputEngine
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<GamepadInfo> GetGamepads() => _pads.Gamepads;
+    public IReadOnlyList<GamepadInfo> GetGamepads() => [.. _pads.Gamepads, .. _hidPads.Gamepads];
 
     /// <inheritdoc />
     public void SetRumble(float amplitude)
@@ -366,6 +370,9 @@ public sealed class InputEngine : IInputEngine
         // Gamepads.
         var gp = _evaluator.Profile.Gamepad;
         bool padsChanged = _pads.Poll(gp.PlayerIndex, nowMs, out var pad, out int padSlot);
+        // Other pads (Switch Pro Controller, PlayStation, generic HID) when no XInput pad is in use.
+        if (_hidPads.Poll(out var hidPad)) padsChanged = true;
+        if (!pad.Connected && hidPad.Connected) pad = hidPad; // padSlot stays -1: no rumble for these
         if (padsChanged) Raise(GamepadsChanged);
 
         // Keyboard and mouse.
@@ -458,8 +465,9 @@ public sealed class InputEngine : IInputEngine
         GamepadButton? hit = null;
         if (pressed != 0)
         {
-            for (int i = 0; i <= (int)GamepadButton.DPadRight; i++)
+            for (int i = 0; i <= (int)GamepadButton.Share; i++)
             {
+                if (i is (int)GamepadButton.LeftTrigger or (int)GamepadButton.RightTrigger) continue; // analog, below
                 if ((pressed & (1u << i)) != 0) { hit = (GamepadButton)i; break; }
             }
         }
@@ -491,6 +499,7 @@ public sealed class InputEngine : IInputEngine
         if (t is not null && t != Thread.CurrentThread && !t.Join(TimeSpan.FromSeconds(2)))
             _log.LogWarning("The input tick thread didn't stop within 2 s.");
         _host.Dispose();
+        _hidPads.Dispose();
         lock (_currentLock) _current = ControllerInput.Neutral;
         if (Volatile.Read(ref _started) != 0) _log.LogInformation("Input engine stopped.");
     }

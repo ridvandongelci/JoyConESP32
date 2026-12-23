@@ -39,7 +39,7 @@ public enum WheelDirection
     Right = 3,
 }
 
-/// <summary>XInput buttons. Triggers count as buttons past the threshold.</summary>
+/// <summary>Gamepad buttons, by Xbox position. Triggers count as buttons past the threshold.</summary>
 public enum GamepadButton
 {
     A = 0,
@@ -59,6 +59,8 @@ public enum GamepadButton
     DPadRight,
     LeftTrigger,
     RightTrigger,
+    /// <summary>The extra centre button: Capture on a Switch Pro Controller, touchpad click on a PlayStation pad.</summary>
+    Share,
 }
 
 /// <summary>A physical input. <see cref="Code"/>'s meaning depends on <see cref="Kind"/>.</summary>

@@ -41,6 +41,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
     private const uint WM_APP_UPDATE = Native.WM_APP + 1;
     private const uint WM_APP_QUIT = Native.WM_APP + 2;
     private const uint WM_APP_HOTKEY = Native.WM_APP + 3;
+    private const uint WM_APP_NEAR_MISS = Native.WM_APP + 4; // wParam = VK pressed with the hotkey's modifiers
     private const nuint TimerId = 1;
     private const uint TimerIntervalMs = 250;
     private const long WatchdogLagMs = 1500;
@@ -87,6 +88,8 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
     private readonly bool[] _rawKey = new bool[256];
     private long _lastHotkeyTick = long.MinValue / 2;
     private const long HotkeyDebounceMs = 500; // one press seen by both the hook and raw input
+    private long _lastNearMissTick = long.MinValue / 2;
+    private const long NearMissLogIntervalMs = 2000;
     private int _timerCount;
     private long _lastHookWarningTick = long.MinValue / 2;
 
@@ -306,6 +309,9 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
             case WM_APP_HOTKEY:
                 RaiseHotkey();
                 return true;
+            case WM_APP_NEAR_MISS:
+                LogNearMiss((int)wParam);
+                return true;
             case WM_APP_QUIT:
                 Cleanup();
                 Native.PostQuitMessage(0);
@@ -323,7 +329,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
 
     private void RaiseHotkey()
     {
-        _log.LogDebug("Capture toggle hotkey pressed.");
+        _log.LogInformation("Capture toggle hotkey pressed.");
         try { HotkeyPressed?.Invoke(); }
         catch (Exception ex) { _log.LogError(ex, "A hotkey handler threw."); }
     }
@@ -638,6 +644,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
             TriggerHotkey();
             return true;
         }
+        if (!wasDown) NoteNearMiss(vk, cfg);
 
         if (_feeding && cfg.BlockMappedKeys && Volatile.Read(ref _filter).Keys[vk] && !wasDown)
         {
@@ -757,6 +764,28 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
     internal static bool ModifiersMatch(ModifierKeys held, ModifierKeys wanted) =>
         wanted == ModifierKeys.None ? held == ModifierKeys.None : (held & wanted) == wanted;
 
+    /// <summary>
+    /// Capture thread, inside the hook: a key other than the hotkey's arrived while the hotkey's
+    /// modifiers were held (e.g. a laptop whose F12 sends a media key unless Fn is held). Logged
+    /// later from the message loop, so the hook stays fast; at most once every 2 s.
+    /// </summary>
+    private void NoteNearMiss(int vk, HookConfig cfg)
+    {
+        if (vk == cfg.HotkeyVk || cfg.HotkeyModifiers == ModifierKeys.None || VirtualKey.IsModifier(vk)) return;
+        if (!ModifiersMatch(CurrentModifiers(), cfg.HotkeyModifiers)) return;
+        long now = Environment.TickCount64;
+        if (now - _lastNearMissTick < NearMissLogIntervalMs) return;
+        _lastNearMissTick = now;
+        Native.PostMessageW(_hwnd, WM_APP_NEAR_MISS, vk, 0);
+    }
+
+    private void LogNearMiss(int vk)
+    {
+        var cfg = Volatile.Read(ref _config);
+        _log.LogInformation("{Pressed} was pressed, which isn't the capture toggle hotkey ({Hotkey}). VKey 0x{Vk:X2}.",
+            InputNames.Describe(new Hotkey(CurrentModifiers(), vk)), InputNames.Describe(new Hotkey(cfg.HotkeyModifiers, cfg.HotkeyVk)), vk);
+    }
+
     /// <summary>Capture thread: the hook or raw input saw the hotkey. One press can reach both; it counts once.</summary>
     private void TriggerHotkey()
     {
@@ -865,6 +894,10 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         {
             _log.LogDebug("Capture toggle hotkey seen by raw input (the keyboard hook missed it).");
             TriggerHotkey();
+        }
+        else if (!up && !wasDown)
+        {
+            NoteNearMiss(vk, cfg);
         }
 
         if (!_feeding) return;

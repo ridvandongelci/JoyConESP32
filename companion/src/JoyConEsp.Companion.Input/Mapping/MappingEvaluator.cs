@@ -295,7 +295,7 @@ public sealed class MappingEvaluator
             float dz = Math.Clamp(float.IsFinite(gp.StickDeadzone) ? gp.StickDeadzone : 0f, 0f, 0.9f);
             padLeft = ApplyRadialDeadzone(pad.LeftX, pad.LeftY, dz);
             padRight = ApplyRadialDeadzone(pad.RightX, pad.RightY, dz);
-            var map = gp.MatchButtonPositions ? s_byPosition : s_byLetter;
+            var map = gp.MatchButtonPositions || pad.NintendoLayout ? s_byPosition : s_byLetter;
             uint bits = pad.Buttons;
             for (int i = 0; i < map.Length; i++)
             {
@@ -337,7 +337,7 @@ public sealed class MappingEvaluator
 
     private static SwitchButton[] BuildPadMap(bool byPosition)
     {
-        var map = new SwitchButton[(int)GamepadButton.DPadRight + 1];
+        var map = new SwitchButton[(int)GamepadButton.Share + 1]; // the trigger entries stay None: triggers are analog
         map[(int)GamepadButton.A] = byPosition ? SwitchButton.B : SwitchButton.A;
         map[(int)GamepadButton.B] = byPosition ? SwitchButton.A : SwitchButton.B;
         map[(int)GamepadButton.X] = byPosition ? SwitchButton.Y : SwitchButton.X;
@@ -353,6 +353,7 @@ public sealed class MappingEvaluator
         map[(int)GamepadButton.DPadDown] = SwitchButton.Down;
         map[(int)GamepadButton.DPadLeft] = SwitchButton.Left;
         map[(int)GamepadButton.DPadRight] = SwitchButton.Right;
+        map[(int)GamepadButton.Share] = SwitchButton.Capture;
         return map;
     }
 

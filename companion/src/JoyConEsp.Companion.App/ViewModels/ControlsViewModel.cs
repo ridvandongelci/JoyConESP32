@@ -28,11 +28,13 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
     private readonly INotificationService _notify;
     private readonly IUiDispatcher _ui;
     private readonly ILogger<ControlsViewModel> _log;
+    private readonly IInputEngine _engine;
     private bool _syncing;
 
     public ControlsViewModel(ProfileManager profiles, IProfileStore store, ProfileEditSession session, IDongleManager dongle, ListenOverlayViewModel listen,
-        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, ILogger<ControlsViewModel> log)
+        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, IInputEngine engine, ILogger<ControlsViewModel> log)
     {
+        _engine = engine;
         _profiles = profiles;
         _store = store;
         _dongle = dongle;
@@ -44,6 +46,7 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
         Session = session; // shared with the Macros page, so both edit the same working copy
         _profiles.ActiveChanged += (_, _) => _ui.Post(() => _ = SyncToActiveAsync());
         _store.Changed += (_, _) => _ui.Post(RefreshProfileList);
+        _engine.GamepadsChanged += (_, _) => _ui.Post(() => OnPropertyChanged(nameof(GamepadStatus)));
     }
 
     public ProfileEditSession Session { get; }
@@ -137,6 +140,21 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
     }
 
     // ----- gamepad -----
+    /// <summary>Which pads are connected, for the Gamepad tab.</summary>
+    public string GamepadStatus
+    {
+        get
+        {
+            var pads = _engine.GetGamepads();
+            return pads.Count switch
+            {
+                0 => "No gamepad found. Connect one by USB or Bluetooth; it shows up here within a few seconds.",
+                1 => $"Connected: {pads[0].Name}",
+                _ => $"Connected: {string.Join(", ", pads.Select(p => p.Name))}. The one you used last is the one that plays.",
+            };
+        }
+    }
+
     public bool GamepadEnabled
     {
         get => Session.Profile?.Gamepad.Enabled ?? true;

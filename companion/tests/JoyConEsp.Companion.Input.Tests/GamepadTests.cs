@@ -74,6 +74,7 @@ public class GamepadTests
     [InlineData(GamepadButton.DPadDown, SwitchButton.Down, SwitchButton.Down)]
     [InlineData(GamepadButton.DPadLeft, SwitchButton.Left, SwitchButton.Left)]
     [InlineData(GamepadButton.DPadRight, SwitchButton.Right, SwitchButton.Right)]
+    [InlineData(GamepadButton.Share, SwitchButton.Capture, SwitchButton.Capture)]
     public void ButtonsByPositionAndByLetter(GamepadButton pad, SwitchButton byPosition, SwitchButton byLetter)
     {
         var rigPos = PadRig(p => p.Gamepad.MatchButtonPositions = true);
@@ -83,6 +84,16 @@ public class GamepadTests
         var rigLetter = PadRig(p => p.Gamepad.MatchButtonPositions = false);
         rigLetter.Press(InputSource.Pad(pad));
         Assert.Equal(byLetter, rigLetter.Tick().Buttons);
+    }
+
+    [Fact]
+    public void NintendoPadsAlwaysMapByPosition()
+    {
+        // A Switch Pro Controller's bottom button (B) arrives as the Xbox bottom button: it must stay B
+        // even with "match positions" off, which only exists for Xbox pads' swapped labels.
+        var rig = PadRig(p => p.Gamepad.MatchButtonPositions = false);
+        SetPad(rig, p => { p.NintendoLayout = true; p.Buttons = GamepadState.Bit(GamepadButton.A); return p; });
+        Assert.Equal(SwitchButton.B, rig.Tick().Buttons);
     }
 
     [Fact]
