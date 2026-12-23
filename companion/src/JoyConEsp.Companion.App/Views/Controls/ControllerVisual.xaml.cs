@@ -49,8 +49,18 @@ public partial class ControllerVisual : UserControl
         nameof(RightGripBrush), typeof(Brush), typeof(ControllerVisual),
         new PropertyMetadata(null, (d, _) => ((ControllerVisual)d).UpdateColors()));
 
+    // Default look: grey face, darker grips, dark buttons with light glyphs.
+    private static readonly Brush DefaultFace = Frozen(0x57, 0x5A, 0x5F);
+    private static readonly Brush DefaultGrip = Frozen(0x3B, 0x3D, 0x41);
+    private static readonly Brush DefaultButton = Frozen(0x2E, 0x30, 0x34);
+    private static readonly Brush LightGlyph = Frozen(0xD2, 0xD4, 0xD8);
+    private static readonly Brush DarkGlyph = Frozen(0x26, 0x28, 0x2B);
+
     private readonly Dictionary<SwitchButton, Shape[]> _map;
     private readonly List<Shape> _allButtons;
+    private readonly List<FrameworkElement> _glyphs;
+    private readonly Dictionary<Shape, List<FrameworkElement>> _glyphsOn = new();
+    private Brush _glyphBrush = LightGlyph;
 
     public ControllerVisual()
     {
@@ -81,8 +91,58 @@ public partial class ControllerVisual : UserControl
             [SwitchButton.RightSR] = [JrSR],
         };
         _allButtons = _map.Values.SelectMany(s => s).Distinct().ToList();
+        _glyphs = new[] { ProCanvas, LeftCanvas, RightCanvas }
+            .SelectMany(c => c.Children.OfType<FrameworkElement>())
+            .Where(e => "glyph".Equals(e.Tag))
+            .ToList();
+        MapGlyphsToButtons();
         UpdateType();
-        UpdateButtons();
+        UpdateColors();
+    }
+
+    /// <summary>
+    /// Finds the button each letter or symbol sits on (the topmost one under its centre), so it can
+    /// switch to the text-on-accent colour while that button is pressed.
+    /// </summary>
+    private void MapGlyphsToButtons()
+    {
+        foreach (var canvas in new[] { ProCanvas, LeftCanvas, RightCanvas })
+        {
+            var children = canvas.Children.OfType<FrameworkElement>().ToList();
+            foreach (var glyph in children.Where(e => "glyph".Equals(e.Tag)))
+            {
+                Point c = CentreOf(glyph);
+                Shape? owner = null;
+                foreach (var shape in children.OfType<Shape>().Where(_allButtons.Contains))
+                {
+                    if (BoundsOf(shape).Contains(c)) owner = shape; // later children are drawn on top
+                }
+                if (owner is null) continue;
+                if (!_glyphsOn.TryGetValue(owner, out var list)) _glyphsOn[owner] = list = new();
+                list.Add(glyph);
+            }
+        }
+    }
+
+    private static Rect BoundsOf(FrameworkElement e)
+    {
+        if (e is System.Windows.Shapes.Path p && double.IsNaN(Canvas.GetLeft(p))) return p.Data.Bounds;
+        double left = Canvas.GetLeft(e), top = Canvas.GetTop(e);
+        double h = double.IsNaN(e.Height) && e is TextBlock t ? t.FontSize * 1.33 : e.Height;
+        return new Rect(double.IsNaN(left) ? 0 : left, double.IsNaN(top) ? 0 : top, e.Width, h);
+    }
+
+    private static Point CentreOf(FrameworkElement e)
+    {
+        Rect r = BoundsOf(e);
+        return new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+    }
+
+    private static Brush Frozen(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
     }
 
     public ControllerType ControllerType
@@ -151,20 +211,32 @@ public partial class ControllerVisual : UserControl
 
     private void UpdateButtons()
     {
-        if (_map is null) return;
+        if (_glyphs is null) return;
         var pressed = Buttons;
         foreach (var shape in _allButtons) SetIdle(shape);
+        foreach (var g in _glyphs) SetGlyph(g, _glyphBrush);
         foreach (var (button, shapes) in _map)
         {
             if ((pressed & button) != button) continue;
-            foreach (var s in shapes) s.SetResourceReference(Shape.FillProperty, "AccentFillColorDefaultBrush");
+            foreach (var s in shapes)
+            {
+                s.SetResourceReference(Shape.FillProperty, "AccentFillColorDefaultBrush");
+                if (!_glyphsOn.TryGetValue(s, out var glyphs)) continue;
+                foreach (var g in glyphs)
+                {
+                    if (g is TextBlock t) t.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
+                    else g.SetResourceReference(Shape.FillProperty, "TextOnAccentFillColorPrimaryBrush");
+                }
+            }
         }
     }
 
-    private void SetIdle(Shape s)
+    private void SetIdle(Shape s) => s.Fill = ButtonsBrush ?? DefaultButton;
+
+    private static void SetGlyph(FrameworkElement g, Brush brush)
     {
-        if (ButtonsBrush is { } b) s.Fill = b;
-        else s.SetResourceReference(Shape.FillProperty, "ControlStrongFillColorDefaultBrush");
+        if (g is TextBlock t) t.Foreground = brush;
+        else if (g is Shape s) s.Fill = brush;
     }
 
     private void UpdateSticks()
@@ -192,13 +264,22 @@ public partial class ControllerVisual : UserControl
 
     private void UpdateColors()
     {
-        foreach (var body in new Shape[] { ProBodyPath, JlBody, JrBody })
-        {
-            if (BodyBrush is { } bb) body.Fill = bb;
-            else body.SetResourceReference(Shape.FillProperty, "CardBackgroundFillColorSecondaryBrush");
-        }
-        ProLeftGrip.Fill = LeftGripBrush ?? Brushes.Transparent;
-        ProRightGrip.Fill = RightGripBrush ?? Brushes.Transparent;
+        if (_glyphs is null) return;
+        var face = BodyBrush ?? DefaultFace;
+        ProFace.Fill = face;
+        JlBody.Fill = face;
+        JrBody.Fill = face;
+        ProBodyPath.Fill = DefaultGrip;
+        ProLeftGrip.Fill = LeftGripBrush ?? DefaultGrip;
+        ProRightGrip.Fill = RightGripBrush ?? DefaultGrip;
+
+        var buttons = ButtonsBrush ?? DefaultButton;
+        ProDpadBg.Fill = buttons;
+        // Letters and symbols stay readable on light custom button colours.
+        _glyphBrush = IsLight(buttons) ? DarkGlyph : LightGlyph;
         UpdateButtons();
     }
+
+    private static bool IsLight(Brush brush) =>
+        brush is SolidColorBrush { Color: var c } && (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255 > 0.6;
 }
