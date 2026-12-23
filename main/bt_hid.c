@@ -64,6 +64,13 @@ static const char *TAG = "bt_hid";
  * channels died without Bluedroid reporting a disconnect. */
 #define FAIL_STREAK_LIMIT 60
 #define RECOVER_TIMEOUT_US (2 * 1000 * 1000)
+/* An awake Switch starts setting a controller up (subcommands) within about
+ * a second of opening the HID channels. Sometimes, after pairing from Change
+ * Grip/Order, it opens them and then sends nothing: the board looks connected
+ * but the Switch never lists it. Dropping the link and connecting again
+ * clears that, so a link this quiet is dropped, a few times at most. */
+#define SILENT_LINK_US (6 * 1000 * 1000)
+#define SILENT_LINK_RETRIES 3
 
 static bt_hid_callbacks_t s_cb;
 static uint8_t s_own_addr[6];
@@ -82,6 +89,9 @@ static int64_t s_recover_since_us;
 static int64_t s_link_down_us;
 static volatile bool s_acl_up;
 static volatile int64_t s_holdoff_until_us;
+static volatile int64_t s_link_up_us;
+static volatile bool s_heard_console; /* output report since the link came up */
+static volatile uint8_t s_silent_drops;
 
 static bool s_has_host;
 static esp_bd_addr_t s_host;
@@ -302,6 +312,8 @@ static void on_link_up(const uint8_t *bda)
     s_in_flight = 0;
     s_fail_streak = 0;
     s_recover_since_us = 0;
+    s_heard_console = false;
+    s_link_up_us = esp_timer_get_time();
     /* Ask the Wi-Fi/Bluetooth radio scheduler for steady Bluetooth airtime
      * (the same hint audio streaming uses): reports go out every 15 ms. */
     esp_coex_status_bit_set(ESP_COEX_ST_TYPE_BT, ESP_COEX_BT_ST_A2DP_STREAMING);
@@ -330,11 +342,15 @@ static void on_link_down(void)
     s_recover_since_us = 0;
     esp_coex_status_bit_clear(ESP_COEX_ST_TYPE_BT, ESP_COEX_BT_ST_A2DP_STREAMING);
     if (was_connected) {
-        s_link_down_us = esp_timer_get_time();
+        int64_t now = esp_timer_get_time();
+        /* Only a known console dropping the link can be it going to sleep.
+         * After our own drop, or while pairing, a quick new connection from
+         * the console is wanted, so the auto-reopen guard stays off. */
+        s_link_down_us = (we_dropped_it || !s_has_host) ? 0 : now;
         if (s_acl_up && !we_dropped_it) {
             /* radio link still up: the console closed the HID channels on
              * purpose, which is what it does when it goes to sleep */
-            s_holdoff_until_us = s_link_down_us + SLEEP_HOLDOFF_US;
+            s_holdoff_until_us = now + SLEEP_HOLDOFF_US;
             ESP_LOGI(TAG, "disconnected by the console: reconnecting in %d s or on a button press",
                      (int)(SLEEP_HOLDOFF_US / 1000000));
         } else {
@@ -437,6 +453,8 @@ static void hidd_cb(esp_hidd_cb_event_t event, esp_hidd_cb_param_t *param)
 
     case ESP_HIDD_INTR_DATA_EVT:
         s_stats.outputs++;
+        s_heard_console = true;
+        s_silent_drops = 0;
         if (s_cb.output) {
             s_cb.output(param->intr_data.report_id, param->intr_data.data, param->intr_data.len);
         }
@@ -445,6 +463,8 @@ static void hidd_cb(esp_hidd_cb_event_t event, esp_hidd_cb_param_t *param)
     case ESP_HIDD_SET_REPORT_EVT:
         /* Not used by the Switch; treat output reports like interrupt data. */
         esp_bt_hid_device_report_error(ESP_HID_PAR_HANDSHAKE_RSP_SUCCESS);
+        s_heard_console = true;
+        s_silent_drops = 0;
         if (param->set_report.report_type == ESP_HIDD_REPORT_TYPE_OUTPUT && s_cb.output) {
             s_cb.output(param->set_report.report_id, param->set_report.data, param->set_report.len);
         }
@@ -543,6 +563,30 @@ void bt_hid_get_address(uint8_t mac[6])
 bool bt_hid_send(uint8_t report_id, const uint8_t *data, uint16_t len)
 {
     if (!s_connected) {
+        return false;
+    }
+    if (!s_heard_console && s_recover_since_us == 0 &&
+        esp_timer_get_time() - s_link_up_us > SILENT_LINK_US) {
+        if (s_silent_drops < SILENT_LINK_RETRIES) {
+            s_silent_drops++;
+            ESP_LOGW(TAG, "the console connected but has said nothing for %d s: reconnecting (try %d of %d)",
+                     (int)(SILENT_LINK_US / 1000000), (int)s_silent_drops, SILENT_LINK_RETRIES);
+            s_recover_since_us = esp_timer_get_time();
+            esp_bt_hid_device_disconnect();
+            return false;
+        }
+        if (s_silent_drops == SILENT_LINK_RETRIES) {
+            s_silent_drops++; /* log once */
+            ESP_LOGW(TAG, "the console still says nothing: staying connected; "
+                          "open Change Grip/Order on the Switch or pair again");
+        }
+    }
+    if (s_recover_since_us != 0 && s_fail_streak < FAIL_STREAK_LIMIT) {
+        /* waiting for the disconnect asked for above */
+        if (esp_timer_get_time() - s_recover_since_us > RECOVER_TIMEOUT_US) {
+            ESP_LOGW(TAG, "no disconnect confirmation, dropping the link");
+            on_link_down();
+        }
         return false;
     }
     if (s_fail_streak >= FAIL_STREAK_LIMIT) {
@@ -663,6 +707,7 @@ void bt_hid_start_pairing(void)
     memset(s_host, 0, sizeof(s_host));
     portEXIT_CRITICAL(&s_host_lock);
     storage_clear_host();
+    s_silent_drops = 0;
     if (s_registered) {
         /* Drops the link (if any) and the plugged host in the HID layer, which
          * would otherwise reject connections from a different console. */
