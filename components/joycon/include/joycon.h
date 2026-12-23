@@ -228,6 +228,13 @@ typedef struct {
 void jc_init(jc_ctx_t *ctx, jc_type_t type, const uint8_t mac[6],
              const jc_colors_t *colors, const jc_callbacks_t *cb);
 
+/* Replaces the body/button/grip colors in the emulated factory SPI data
+ * (NULL restores the reference controller's colors). The console reads them
+ * when it connects. Grip colors only apply to the Pro Controller. */
+void jc_set_colors(jc_ctx_t *ctx, const jc_colors_t *colors);
+/* Colors currently in the emulated SPI data. */
+void jc_get_colors(const jc_ctx_t *ctx, jc_colors_t *out);
+
 /* Report pacing. Defaults: 15 ms interval, 1000 ms handshake delay. */
 void jc_set_timing(jc_ctx_t *ctx, uint32_t report_interval_ms, uint32_t handshake_delay_ms);
 

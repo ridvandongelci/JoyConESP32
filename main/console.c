@@ -9,10 +9,16 @@
  *   pair                 forget the console, enter pairing mode
  *   type pro|left|right  change the emulated controller (reboots)
  *   wifi                 show Wi-Fi details and the controller page address
- *   wifi <ssid> [pass]   also join a home network (no spaces; reboots)
+ *   wifi on|off          turn Wi-Fi and the controller page on / off (saved;
+ *                        off by default)
+ *   wifi <ssid> [pass]   also join a home network (no spaces; turns Wi-Fi on,
+ *                        reboots)
  *   wifi forget          stop joining the home network (reboots)
- *   wifi off|on          stop / restart Wi-Fi until the next boot (testing)
  *   status, reboot, help
+ *
+ * The same port carries the companion app's binary protocol (companion.c):
+ * a 0x00 byte starts a frame, and a valid HELLO switches the port over until
+ * the app says BYE or goes quiet.
  */
 #include "console.h"
 
@@ -23,6 +29,7 @@
 #include <strings.h>
 
 #include "driver/uart.h"
+#include "driver/uart_vfs.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -30,6 +37,7 @@
 #include "freertos/task.h"
 
 #include "bt_hid.h"
+#include "companion.h"
 #include "controller.h"
 #include "input.h"
 #include "storage.h"
@@ -37,6 +45,12 @@
 
 #define CONSOLE_UART UART_NUM_0
 #define CONSOLE_LINE_MAX 1300 /* fits "amiibo load " + 572 bytes of hex */
+/* Companion frames are up to ~1.2 kB and arrive while a command (flash
+ * write, Wi-Fi start) may still run; logs and frames go out through the
+ * TX buffer instead of busy-waiting on the FIFO. */
+#define CONSOLE_RX_BUF 4096
+#define CONSOLE_TX_BUF 4096
+#define CONSOLE_READ_CHUNK 128
 
 typedef struct {
     const char *name;
@@ -63,7 +77,8 @@ static void help(void)
            "  amiibo load <hex> | amiibo tap | amiibo remove | amiibo clear\n"
            "  pair                          forget console, enter pairing mode\n"
            "  type <pro|left|right>         change controller type (reboots, re-pair)\n"
-           "  wifi | wifi <ssid> [password] | wifi forget | wifi off | wifi on\n"
+           "  wifi | wifi on | wifi off     Wi-Fi + phone page (saved, off by default)\n"
+           "  wifi <ssid> [password] | wifi forget   home network (reboots)\n"
            "  status | reboot | help\n"
            "buttons: a b x y l r zl zr minus plus home capture lstick rstick\n"
            "         up down left right sl sr (lsl lsr rsl rsr)\n");
@@ -144,6 +159,10 @@ static void cmd_amiibo(char *arg, char *rest)
             printf("got %u bytes, an amiibo dump has 540\n", (unsigned)n);
             return;
         }
+        if (controller_amiibo_check(buf, n) == AMIIBO_CHECK_DECRYPTED) {
+            printf("this is a decrypted amiibo dump; use the raw dump read from the figure\n");
+            return;
+        }
         controller_amiibo_load(buf, n);
     } else {
         printf("usage: amiibo load <hex> | tap | remove | clear\n");
@@ -217,7 +236,15 @@ static void execute(char *line)
         } else if (!strcasecmp(a1, "forget")) {
             web_set_home_wifi(NULL, NULL);
         } else if (!strcasecmp(a1, "off") || !strcasecmp(a1, "on")) {
-            web_radio(!strcasecmp(a1, "on"));
+            bool on = !strcasecmp(a1, "on");
+            if (web_set_enabled(on)) {
+                printf("wifi %s (saved)\n", on ? "on" : "off");
+                if (on) {
+                    web_print_status();
+                }
+            } else {
+                printf("wifi could not be started, see the log\n");
+            }
         } else {
             web_set_home_wifi(a1, pass);
         }
@@ -226,6 +253,7 @@ static void execute(char *line)
     } else if (!strcasecmp(cmd, "status")) {
         controller_print_status();
         web_print_status();
+        companion_print_status();
     } else if (!strcasecmp(cmd, "reboot")) {
         esp_restart();
     } else {
@@ -247,33 +275,53 @@ void console_execute(const char *cmd)
     xSemaphoreGive(s_exec_lock);
 }
 
+/* One byte of human console input: line editing with echo. */
+static void text_byte(uint8_t ch, char *line, size_t *len)
+{
+    if (ch == '\r' || ch == '\n') {
+        if (*len > 0) {
+            uart_write_bytes(CONSOLE_UART, "\r\n", 2);
+            line[*len] = '\0';
+            console_execute(line);
+            *len = 0;
+        }
+    } else if (ch == 0x08 || ch == 0x7F) { /* backspace */
+        if (*len > 0) {
+            (*len)--;
+            uart_write_bytes(CONSOLE_UART, "\b \b", 3);
+        }
+    } else if (*len < CONSOLE_LINE_MAX - 1 && ch >= 0x20) {
+        line[(*len)++] = (char)ch;
+        uart_write_bytes(CONSOLE_UART, (const char *)&ch, 1);
+    }
+}
+
 static void console_task(void *arg)
 {
     (void)arg;
     static char line[CONSOLE_LINE_MAX];
+    static uint8_t buf[CONSOLE_READ_CHUNK];
     size_t len = 0;
-    uint8_t ch;
+    bool was_companion = false;
 
     printf("\nJoyConESP console ready, type 'help'\n");
     for (;;) {
-        if (uart_read_bytes(CONSOLE_UART, &ch, 1, portMAX_DELAY) != 1) {
-            continue;
+        /* Short timeout: a stray 0x00's bytes are handed back as text. */
+        int n = uart_read_bytes(CONSOLE_UART, buf, sizeof(buf), pdMS_TO_TICKS(20));
+        for (int i = 0; i < n; i++) {
+            if (!companion_rx_byte(buf[i])) {
+                text_byte(buf[i], line, &len);
+            }
         }
-        if (ch == '\r' || ch == '\n') {
-            if (len > 0) {
-                uart_write_bytes(CONSOLE_UART, "\r\n", 2);
-                line[len] = '\0';
-                console_execute(line);
-                len = 0;
-            }
-        } else if (ch == 0x08 || ch == 0x7F) { /* backspace */
-            if (len > 0) {
-                len--;
-                uart_write_bytes(CONSOLE_UART, "\b \b", 3);
-            }
-        } else if (len < CONSOLE_LINE_MAX - 1 && ch >= 0x20) {
-            line[len++] = (char)ch;
-            uart_write_bytes(CONSOLE_UART, (const char *)&ch, 1);
+        const uint8_t *stale;
+        size_t k = companion_rx_stale(&stale);
+        for (size_t i = 0; i < k; i++) {
+            text_byte(stale[i], line, &len);
+        }
+        bool companion = companion_active();
+        if (companion != was_companion) {
+            len = 0; /* drop a half typed line across mode changes */
+            was_companion = companion;
         }
     }
 }
@@ -281,9 +329,14 @@ static void console_task(void *arg)
 void console_start(void)
 {
     s_exec_lock = xSemaphoreCreateMutex();
-    if (uart_driver_install(CONSOLE_UART, 2048, 0, 0, NULL, 0) != ESP_OK) {
+    if (uart_driver_install(CONSOLE_UART, CONSOLE_RX_BUF, CONSOLE_TX_BUF, 0, NULL, 0) != ESP_OK) {
         ESP_LOGE("console", "UART driver install failed");
         return;
     }
-    xTaskCreate(console_task, "console", 4096, NULL, 3, NULL);
+    /* printf and the text log go through the driver too, so each write is
+     * queued whole and can't split a companion frame. */
+    uart_vfs_dev_use_driver(CONSOLE_UART);
+    companion_start();
+    /* commands (companion ones included) can start Wi-Fi on this task */
+    xTaskCreate(console_task, "console", 6144, NULL, 3, NULL);
 }

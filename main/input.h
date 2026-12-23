@@ -28,3 +28,14 @@ void input_clear_sticks(void);
 #define INPUT_REMOTE_TIMEOUT_MS 500
 void input_set_remote(uint32_t buttons, const int16_t axes[4]);
 void input_clear_remote(void);
+
+/* USB companion app state, thread safe. Kept apart from the web page's
+ * remote state so the two can't overwrite or release each other; merged the
+ * same way (buttons OR-ed, an off-center stick wins, this one before the web
+ * page's) and with the same INPUT_REMOTE_TIMEOUT_MS expiry. Axes are LX, LY,
+ * RX, RY already in the 12-bit stick range. motion NULL keeps the default
+ * (all zero); otherwise it replaces the motion data while the state is
+ * fresh. */
+void input_set_host(uint32_t buttons, const uint16_t axes[4], const jc_motion_t *motion);
+void input_clear_host(void);
+bool input_host_active(void); /* set and not expired */

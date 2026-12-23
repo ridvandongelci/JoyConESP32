@@ -15,4 +15,8 @@ idf_build_set_property(COMPILE_OPTIONS "-DHID_DEV_MTU_SIZE=512" APPEND)
 idf_build_set_property(COMPILE_OPTIONS "-DBTA_DM_PM_SNIFF_HD_ACTIVE_IDX=BTA_DM_PM_NO_ACTION" APPEND)
 idf_build_set_property(COMPILE_OPTIONS "-DBTA_DM_PM_SNIFF_HD_IDLE_IDX=BTA_DM_PM_NO_ACTION" APPEND)
 
+# Semantic version in the app description; the companion app reads it from
+# HELLO_RESP to offer firmware updates.
+set(PROJECT_VER "1.0.0")
+
 project(joycon_esp)

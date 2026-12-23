@@ -89,3 +89,35 @@ void storage_set_type(jc_type_t type)
     uint8_t t = (uint8_t)type;
     storage_set_blob("type", &t, 1);
 }
+
+bool storage_get_flag(const char *key, bool fallback)
+{
+    uint8_t v = 0;
+    return storage_get_blob(key, &v, 1) == 1 ? v != 0 : fallback;
+}
+
+void storage_set_flag(const char *key, bool on)
+{
+    uint8_t v = on ? 1 : 0;
+    storage_set_blob(key, &v, 1);
+}
+
+bool storage_erase_all(void)
+{
+    /* Every JoyConESP setting lives in this one namespace: paired console,
+     * type, amiibo, Wi-Fi settings, colors, user SPI data. Bluetooth bonds
+     * are Bluedroid's and are removed by bt_hid_start_pairing(). */
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_erase_all(h);
+        if (err == ESP_OK) {
+            err = nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "erasing settings failed: %s", esp_err_to_name(err));
+    }
+    return err == ESP_OK;
+}

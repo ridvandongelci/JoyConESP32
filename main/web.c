@@ -42,6 +42,7 @@ static const char *TAG = "web";
 #define RECONNECT_MAX_MS 10000
 #define KEY_HOME_SSID "wifi_ssid"
 #define KEY_HOME_PASS "wifi_pass"
+#define KEY_WIFI_ON "wifi_on" /* Wi-Fi is off unless this is set */
 
 #define MSG_INPUT 0x01
 #define MSG_RUMBLE 0x10
@@ -71,6 +72,8 @@ static char s_home_ssid[33];
 static char s_home_ip[16];
 static volatile bool s_home_connected;
 static volatile bool s_ap_on = true;
+static bool s_inited;           /* netif, Wi-Fi driver, servers set up (once) */
+static volatile bool s_running; /* Wi-Fi started */
 static uint32_t s_reconnect_ms = RECONNECT_MIN_MS;
 static esp_timer_handle_t s_reconnect_timer;
 
@@ -453,15 +456,9 @@ static esp_err_t amiibo_handler(httpd_req_t *req)
             got += (size_t)r;
         }
         ESP_LOG_BUFFER_HEX_LEVEL(TAG, buf, 20, ESP_LOG_INFO);
-        /* Page 3 of an amiibo is its capability container, F1 10 FF EE (at
-         * byte 12 of a raw dump). amiitool's decrypted layout moves it to
-         * byte 4; the Switch decrypts amiibo itself and can't use those. */
-        static const uint8_t cc[4] = {0xF1, 0x10, 0xFF, 0xEE};
-        if (memcmp(&buf[12], cc, 4) != 0 && memcmp(&buf[4], cc, 4) == 0) {
+        if (controller_amiibo_check(buf, len) == AMIIBO_CHECK_DECRYPTED) {
             error = "This is a decrypted amiibo dump. Use the raw (encrypted) dump as read "
                     "from the figure.";
-        } else if (memcmp(&buf[12], cc, 4) != 0) {
-            ESP_LOGW(TAG, "uploaded file has no amiibo header, loading it anyway");
         }
     }
 
@@ -597,6 +594,10 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         wifi_event_sta_disconnected_t *e = data;
+        if (!s_running) {
+            s_home_connected = false; /* Wi-Fi turned off: don't retry */
+            return;
+        }
         if (s_home_connected) {
             ESP_LOGW(TAG, "lost home network \"%s\" (reason %d)", s_home_ssid, e->reason);
         } else {
@@ -638,7 +639,18 @@ static bool load_string(const char *key, char *buf, size_t size)
     return n > 0 && buf[0] != '\0';
 }
 
-static void start_wifi(void)
+/* Sets up and starts Wi-Fi. Errors are returned, not fatal: Wi-Fi can be
+ * turned on at runtime and a failure must not reboot the board. */
+#define TRY(x)                                                                 \
+    do {                                                                       \
+        esp_err_t err_ = (x);                                                  \
+        if (err_ != ESP_OK) {                                                  \
+            ESP_LOGE(TAG, "%s failed: %s", #x, esp_err_to_name(err_));         \
+            return false;                                                      \
+        }                                                                      \
+    } while (0)
+
+static bool start_wifi(void)
 {
     char home_pass[65] = "";
     bool home = load_string(KEY_HOME_SSID, s_home_ssid, sizeof(s_home_ssid));
@@ -646,18 +658,22 @@ static void start_wifi(void)
         load_string(KEY_HOME_PASS, home_pass, sizeof(home_pass));
     }
 
-    ESP_ERROR_CHECK(esp_netif_init());
+    TRY(esp_netif_init());
     esp_err_t err = esp_event_loop_create_default();
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
-        ESP_ERROR_CHECK(err);
+        TRY(err);
     }
     s_ap_netif = esp_netif_create_default_wifi_ap();
     if (home) {
         s_sta_netif = esp_netif_create_default_wifi_sta();
     }
+    if (!s_ap_netif || (home && !s_sta_netif)) {
+        ESP_LOGE(TAG, "network interface setup failed");
+        return false;
+    }
 
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&init));
+    TRY(esp_wifi_init(&init));
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
 
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL);
@@ -690,8 +706,8 @@ static void start_wifi(void)
         ap.ap.password[0] = '\0';
     }
 
-    ESP_ERROR_CHECK(esp_wifi_set_mode(home ? WIFI_MODE_APSTA : WIFI_MODE_AP));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap));
+    TRY(esp_wifi_set_mode(home ? WIFI_MODE_APSTA : WIFI_MODE_AP));
+    TRY(esp_wifi_set_config(WIFI_IF_AP, &ap));
     if (home) {
         wifi_config_t sta = {
             .sta = {
@@ -701,7 +717,7 @@ static void start_wifi(void)
         };
         strlcpy((char *)sta.sta.ssid, s_home_ssid, sizeof(sta.sta.ssid));
         strlcpy((char *)sta.sta.password, home_pass, sizeof(sta.sta.password));
-        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
+        TRY(esp_wifi_set_config(WIFI_IF_STA, &sta));
     }
 
     /* Make phones on our network use our DNS (for the captive portal) and
@@ -724,7 +740,13 @@ static void start_wifi(void)
                            strlen(portal_uri));
     esp_netif_dhcps_start(s_ap_netif);
 
-    ESP_ERROR_CHECK(esp_wifi_start());
+    s_running = true; /* before the start events arrive */
+    err = esp_wifi_start();
+    if (err != ESP_OK) {
+        s_running = false;
+        TRY(err);
+    }
+    return true;
 }
 
 static void start_mdns(void)
@@ -740,13 +762,80 @@ static void start_mdns(void)
 
 /* ------------------------------------------------------------------------ */
 
-void web_start(void)
+/* Brings Wi-Fi and the servers up: the first time everything, later just
+ * the radio. */
+static bool wifi_up(void)
 {
-    start_wifi();
+    if (s_running) {
+        return true;
+    }
+    if (s_inited) {
+        s_running = true;
+        esp_err_t err = esp_wifi_start();
+        if (err != ESP_OK) {
+            s_running = false;
+            ESP_LOGE(TAG, "Wi-Fi start failed: %s", esp_err_to_name(err));
+            return false;
+        }
+        ESP_LOGI(TAG, "Wi-Fi on: network \"%s\", controller page http://%s/", s_ap_ssid, s_ap_ip);
+        return true;
+    }
+    if (!start_wifi()) {
+        /* The driver may be half set up; stay off until the next boot
+         * rather than trying again on top of it. */
+        s_inited = true;
+        return false;
+    }
+    s_inited = true;
     start_mdns();
     start_http();
     xTaskCreate(dns_task, "dns", 3072, NULL, 4, NULL);
-    web_print_status();
+    ESP_LOGI(TAG, "Wi-Fi on: network \"%s\", controller page http://%s/", s_ap_ssid, s_ap_ip);
+    return true;
+}
+
+static void wifi_down(void)
+{
+    if (!s_running) {
+        return;
+    }
+    s_running = false;
+    if (s_reconnect_timer) {
+        esp_timer_stop(s_reconnect_timer);
+    }
+    if (!s_ap_on && esp_wifi_set_mode(WIFI_MODE_APSTA) == ESP_OK) {
+        s_ap_on = true; /* own network back for the next start */
+    }
+    esp_err_t err = esp_wifi_stop();
+    s_home_connected = false;
+    input_clear_remote(); /* pages can't send any more */
+    ESP_LOGI(TAG, "Wi-Fi off%s", err == ESP_OK ? "" : " (stop failed)");
+}
+
+void web_start(void)
+{
+    if (!storage_get_flag(KEY_WIFI_ON, false)) {
+        ESP_LOGI(TAG, "Wi-Fi off (turn it on with 'wifi on' or the companion app)");
+        return;
+    }
+    if (wifi_up()) {
+        web_print_status();
+    }
+}
+
+bool web_set_enabled(bool on)
+{
+    storage_set_flag(KEY_WIFI_ON, on);
+    if (!on) {
+        wifi_down();
+        return true;
+    }
+    return wifi_up();
+}
+
+bool web_is_on(void)
+{
+    return s_running;
 }
 
 void web_set_home_wifi(const char *ssid, const char *password)
@@ -755,27 +844,25 @@ void web_set_home_wifi(const char *ssid, const char *password)
         storage_set_blob(KEY_HOME_SSID, ssid, strlen(ssid) + 1);
         storage_set_blob(KEY_HOME_PASS, password ? password : "",
                          password ? strlen(password) + 1 : 1);
-        printf("home network set to \"%s\", restarting\n", ssid);
+        storage_set_flag(KEY_WIFI_ON, true); /* joining a network implies Wi-Fi on */
+        ESP_LOGI(TAG, "home network set to \"%s\", restarting", ssid);
     } else {
         storage_erase(KEY_HOME_SSID);
         storage_erase(KEY_HOME_PASS);
-        printf("home network forgotten, restarting\n");
+        ESP_LOGI(TAG, "home network forgotten, restarting");
     }
     restart_soon();
 }
 
-void web_radio(bool on)
-{
-    esp_err_t err = on ? esp_wifi_start() : esp_wifi_stop();
-    if (!on) {
-        s_home_connected = false;
-    }
-    printf("wifi %s: %s\n", on ? "started" : "stopped (until 'wifi on' or a restart)",
-           esp_err_to_name(err));
-}
-
 void web_print_status(void)
 {
+    if (!s_running) {
+        printf("wifi:        off (turn it on with 'wifi on')\n");
+        if (s_home_ssid[0] || load_string(KEY_HOME_SSID, s_home_ssid, sizeof(s_home_ssid))) {
+            printf("home wifi:   \"%s\" (joined while Wi-Fi is on)\n", s_home_ssid);
+        }
+        return;
+    }
     printf("wifi:        network \"%s\", password \"%s\"%s\n", s_ap_ssid,
            strlen(CONFIG_JC_WIFI_AP_PASSWORD) >= 8 ? CONFIG_JC_WIFI_AP_PASSWORD : "",
            s_ap_on ? "" : " (off while on the home network)");
@@ -810,6 +897,13 @@ void web_set_home_wifi(const char *ssid, const char *password)
     printf("web controller disabled in menuconfig\n");
 }
 void web_print_status(void) {}
-void web_radio(bool on) { (void)on; }
+bool web_set_enabled(bool on)
+{
+    if (on) {
+        printf("web controller disabled in menuconfig\n");
+    }
+    return !on;
+}
+bool web_is_on(void) { return false; }
 
 #endif

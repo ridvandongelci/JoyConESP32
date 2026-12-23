@@ -1,4 +1,5 @@
-/* input.c - GPIO buttons, ADC sticks, pairing / amiibo buttons and console overrides. */
+/* input.c - GPIO buttons, ADC sticks, pairing / amiibo buttons, console overrides,
+ * web page and USB companion app input. */
 #include "input.h"
 
 #include <string.h>
@@ -44,6 +45,12 @@ static uint16_t s_override_axes[4];
 static uint32_t s_remote_buttons;
 static uint16_t s_remote_axes[4];
 static int64_t s_remote_until_us;
+
+static uint32_t s_host_buttons;
+static uint16_t s_host_axes[4];
+static bool s_host_has_motion;
+static jc_motion_t s_host_motion;
+static int64_t s_host_until_us;
 
 static adc_oneshot_unit_handle_t s_adc;
 static stick_axis_t s_axes[4] = {
@@ -234,6 +241,10 @@ void input_get(jc_input_t *out)
     if (remote) {
         b |= s_remote_buttons;
     }
+    bool host = now < s_host_until_us;
+    if (host) {
+        b |= s_host_buttons;
+    }
     out->buttons = b;
     const uint16_t *l = &s_gpio_axes[0];
     const uint16_t *r = &s_gpio_axes[2];
@@ -242,6 +253,15 @@ void input_get(jc_input_t *out)
     }
     if (remote && (s_remote_axes[2] != JC_STICK_CENTER || s_remote_axes[3] != JC_STICK_CENTER)) {
         r = &s_remote_axes[2];
+    }
+    if (host && (s_host_axes[0] != JC_STICK_CENTER || s_host_axes[1] != JC_STICK_CENTER)) {
+        l = &s_host_axes[0];
+    }
+    if (host && (s_host_axes[2] != JC_STICK_CENTER || s_host_axes[3] != JC_STICK_CENTER)) {
+        r = &s_host_axes[2];
+    }
+    if (host && s_host_has_motion) {
+        out->motion = s_host_motion;
     }
     if (s_stick_override[0]) {
         l = &s_override_axes[0];
@@ -324,6 +344,36 @@ void input_clear_remote(void)
     portENTER_CRITICAL(&s_lock);
     s_remote_until_us = 0;
     portEXIT_CRITICAL(&s_lock);
+}
+
+void input_set_host(uint32_t buttons, const uint16_t axes[4], const jc_motion_t *motion)
+{
+    int64_t until = esp_timer_get_time() + (int64_t)INPUT_REMOTE_TIMEOUT_MS * 1000;
+    portENTER_CRITICAL(&s_lock);
+    s_host_buttons = buttons;
+    memcpy(s_host_axes, axes, sizeof(s_host_axes));
+    s_host_has_motion = motion != NULL;
+    if (motion) {
+        s_host_motion = *motion;
+    }
+    s_host_until_us = until;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+void input_clear_host(void)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_host_until_us = 0;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+bool input_host_active(void)
+{
+    int64_t now = esp_timer_get_time();
+    portENTER_CRITICAL(&s_lock);
+    bool active = now < s_host_until_us;
+    portEXIT_CRITICAL(&s_lock);
+    return active;
 }
 
 void input_set_stick(bool left, int x, int y)

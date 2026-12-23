@@ -1,6 +1,6 @@
 # JoyConESP
 
-ESP32 firmware that makes the board appear to a Nintendo Switch as a **Pro Controller**, **Joy-Con (L)**, or **Joy-Con (R)** over Bluetooth. You can drive it from GPIO buttons and analog sticks, from a touch controller page on your phone over Wi-Fi (with phone vibration for game rumble), or from a serial console with no wiring at all. It also emulates amiibo (NFC read and write).
+ESP32 firmware that makes the board appear to a Nintendo Switch as a **Pro Controller**, **Joy-Con (L)**, or **Joy-Con (R)** over Bluetooth. You can drive it from GPIO buttons and analog sticks, from the Windows companion app over USB, from a touch controller page on your phone over Wi-Fi (with phone vibration for game rumble), or from a serial console with no wiring at all. It also emulates amiibo (NFC read and write).
 
 The protocol logic is ported from [JoyConDroid](https://github.com/TeamJCD/JoyConDroid): the HID descriptor, the SPI flash contents, the subcommand handlers, the IMU quaternion packing, and the NFC/MCU state machine. Other details come from dekuNukem's [Nintendo_Switch_Reverse_Engineering](https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering) notes.
 
@@ -33,13 +33,29 @@ To pair with a different console, or after removing the controller on the Switch
 - hold the **BOOT** button (GPIO0) for 3 seconds, or
 - type `pair` in the console.
 
+## Companion app (USB)
+
+**Most users should start with the Windows companion app** in [companion/](companion/README.md). It finds the board, installs and updates the signed firmware without esptool, pairs it, maps keyboard, mouse and gamepad input, and manages amiibo. See the [user guide](companion/docs/USER-GUIDE.md). The rest of this section describes the firmware side.
+
+The Windows companion app talks to the board over the same USB serial port as the console (115200 baud). It uses a framed binary protocol (COBS framing, CRC-16 checks), specified in [companion/docs/PROTOCOL.md](companion/docs/PROTOCOL.md) and implemented in [main/companion.c](main/companion.c). The board starts in text mode, so the console works as before. When the app sends its `HELLO` frame, the port switches to companion mode. In companion mode the board:
+
+- sends its status twice a second and on every change, plus rumble, amiibo save data, and its log lines;
+- takes keyboard and mouse input mapped to buttons, sticks, and motion;
+- loads, taps, reads back, and clears amiibo;
+- pairs, changes the controller type, sets the colors, turns Wi-Fi on or off, reboots, and does a factory reset.
+
+The port returns to text mode when the app sends `BYE`, or when no valid frame arrives for 3 seconds. The app must keep DTR and RTS deasserted, because on most boards they reset the ESP32. The `status` console command shows the mode and the frame counters on its `companion:` line.
+
 ## Phone controller (Wi-Fi)
 
-The ESP32 runs its own Wi-Fi network and serves a touch controller page: buttons, two thumbsticks, the D-pad (diagonals included), and phone vibration when the game rumbles.
+**Wi-Fi is off by default.** Turn it on with `wifi on` in the console or from the companion app. The setting is saved, so Wi-Fi then comes back on after every boot until you turn it off with `wifi off`. Setting a home network (below) also turns Wi-Fi on. With Wi-Fi off, Bluetooth has the radio to itself.
 
-1. On the phone, join the Wi-Fi network **`JoyConESP-XXXX`**, password **`joyconesp`**. The `XXXX` part comes from the board's MAC address; the `wifi` console command and the boot log print the full name.
-2. The page usually opens by itself, like a hotel login page. For vibration and full screen, open **`http://192.168.4.1`** in Chrome instead, and add it to the home screen.
-3. Turn the phone sideways. Tap the full-screen button in the top bar.
+When Wi-Fi is on, the ESP32 runs its own Wi-Fi network and serves a touch controller page: buttons, two thumbsticks, the D-pad (diagonals included), and phone vibration when the game rumbles.
+
+1. Turn Wi-Fi on (`wifi on`).
+2. On the phone, join the Wi-Fi network **`JoyConESP-XXXX`**, password **`joyconesp`**. The `XXXX` part comes from the board's MAC address; the `wifi` console command and the boot log print the full name.
+3. The page usually opens by itself, like a hotel login page. For vibration and full screen, open **`http://192.168.4.1`** in Chrome instead, and add it to the home screen.
+4. Turn the phone sideways. Tap the full-screen button in the top bar.
 
 The phone shows "no internet" on this network. Choose to stay connected; mobile data keeps working.
 
@@ -53,7 +69,7 @@ Notes:
 - Fingers can slide between buttons, and touching between two face buttons presses both.
 - If the phone stops sending (it leaves the network, the screen turns off, or the page goes to the background), the ESP32 releases every button after 0.5 seconds.
 - Several phones can be connected at once. Their buttons are combined.
-- Wi-Fi shares the radio with Bluetooth. If games stutter, set the network channel under `idf.py menuconfig` › JoyConESP › Web controller, or turn the page off there.
+- Wi-Fi shares the radio with Bluetooth. If games stutter, set the network channel under `idf.py menuconfig` › JoyConESP › Web controller, or turn Wi-Fi off with `wifi off` (or turn the page off there).
 
 ## Serial console (115200 baud)
 
@@ -68,9 +84,10 @@ Use the console to test without wiring anything:
 | `amiibo tap` / `amiibo remove` / `amiibo clear` | put the amiibo on the reader / take it off / delete it |
 | `pair` | forget the console and enter pairing mode |
 | `type pro` / `type left` / `type right` | change the emulated controller (reboots, then needs pairing again) |
-| `wifi` | show the Wi-Fi network, password and page address |
-| `wifi <name> <password>` / `wifi forget` | also join a home network (names without spaces; use the page for others) / stop (both reboot) |
-| `status`, `reboot`, `help` | |
+| `wifi` | show the Wi-Fi network, password and page address (or that Wi-Fi is off) |
+| `wifi on` / `wifi off` | turn Wi-Fi and the phone page on or off now; saved (off by default) |
+| `wifi <name> <password>` / `wifi forget` | also join a home network (names without spaces; use the page for others; turns Wi-Fi on) / stop (both reboot) |
+| `status`, `reboot`, `help` | `status` also shows the companion protocol mode and frame counters |
 
 Button names: `a b x y l r zl zr minus plus home capture lstick rstick up down left right sl sr`
 
@@ -110,9 +127,10 @@ main/
   input.c                 GPIO buttons, ADC sticks, console overrides
   outputs.c               status LED, player LEDs, rumble PWM
   console.c               serial command line
+  companion.c             USB companion app protocol (companion/docs/PROTOCOL.md)
   web.c                   Wi-Fi network, captive DNS, mDNS, HTTP + WebSocket server
   web/index.html          the touch controller page (built into the firmware)
-  storage.c               NVS: paired console, type, user calibration, amiibo
+  storage.c               NVS: paired console, type, user calibration, amiibo, Wi-Fi, colors
 test/host/                host test of the protocol core (make run)
 ```
 

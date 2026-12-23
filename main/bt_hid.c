@@ -85,6 +85,9 @@ static volatile int64_t s_holdoff_until_us;
 
 static bool s_has_host;
 static esp_bd_addr_t s_host;
+/* s_host / s_has_host change on the Bluedroid task and in
+ * bt_hid_start_pairing(); bt_hid_get_host() reads them from other tasks. */
+static portMUX_TYPE s_host_lock = portMUX_INITIALIZER_UNLOCKED;
 static TimerHandle_t s_reconnect_timer;
 
 /* ------------------------------------------------------------------------ */
@@ -303,8 +306,10 @@ static void on_link_up(const uint8_t *bda)
      * (the same hint audio streaming uses): reports go out every 15 ms. */
     esp_coex_status_bit_set(ESP_COEX_ST_TYPE_BT, ESP_COEX_BT_ST_A2DP_STREAMING);
     if (!s_has_host || memcmp(s_host, bda, sizeof(esp_bd_addr_t)) != 0) {
+        portENTER_CRITICAL(&s_host_lock);
         memcpy(s_host, bda, sizeof(esp_bd_addr_t));
         s_has_host = true;
+        portEXIT_CRITICAL(&s_host_lock);
         storage_set_host(s_host);
     }
     esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
@@ -361,8 +366,10 @@ static void hidd_cb(esp_hidd_cb_event_t event, esp_hidd_cb_param_t *param)
         s_registered = true;
         set_class_of_device();
         if (!s_has_host && param->register_app.in_use) {
+            portENTER_CRITICAL(&s_host_lock);
             memcpy(s_host, param->register_app.bd_addr, sizeof(esp_bd_addr_t));
             s_has_host = true;
+            portEXIT_CRITICAL(&s_host_lock);
         }
         enter_idle_mode();
         try_reconnect();
@@ -651,8 +658,10 @@ void bt_hid_start_pairing(void)
         return;
     }
     ESP_LOGI(TAG, "forgetting paired console");
+    portENTER_CRITICAL(&s_host_lock);
     s_has_host = false;
     memset(s_host, 0, sizeof(s_host));
+    portEXIT_CRITICAL(&s_host_lock);
     storage_clear_host();
     if (s_registered) {
         /* Drops the link (if any) and the plugged host in the HID layer, which
@@ -668,4 +677,23 @@ void bt_hid_start_pairing(void)
 bt_hid_state_t bt_hid_get_state(void)
 {
     return s_state;
+}
+
+bool bt_hid_get_host(uint8_t addr[6])
+{
+    portENTER_CRITICAL(&s_host_lock);
+    bool has = s_has_host;
+    if (has) {
+        memcpy(addr, s_host, 6);
+    } else {
+        memset(addr, 0, 6);
+    }
+    portEXIT_CRITICAL(&s_host_lock);
+    return has;
+}
+
+bool bt_hid_reconnect_paused(void)
+{
+    int64_t until = s_holdoff_until_us;
+    return !s_connected && until != 0 && esp_timer_get_time() < until;
 }

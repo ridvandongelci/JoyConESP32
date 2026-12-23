@@ -169,6 +169,32 @@ static void apply_colors(jc_ctx_t *c, const jc_colors_t *col)
     }
 }
 
+static uint32_t get_rgb(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
+}
+
+void jc_set_colors(jc_ctx_t *ctx, const jc_colors_t *colors)
+{
+    if (colors) {
+        apply_colors(ctx, colors);
+        return;
+    }
+    /* back to the reference controller's colors and "present" flag */
+    const uint8_t *ref = jc_factory_spi(ctx->type);
+    memcpy(&ctx->spi_factory[0x50], &ref[0x50], 12);
+    ctx->spi_factory[0x1B] = ref[0x1B];
+}
+
+void jc_get_colors(const jc_ctx_t *ctx, jc_colors_t *out)
+{
+    const uint8_t *f = ctx->spi_factory;
+    out->body = get_rgb(&f[0x50]);
+    out->buttons = get_rgb(&f[0x53]);
+    out->left_grip = get_rgb(&f[0x56]);
+    out->right_grip = get_rgb(&f[0x59]);
+}
+
 /* ------------------------------------------------------------------------ */
 /* Input report building                                                    */
 

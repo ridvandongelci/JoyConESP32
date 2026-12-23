@@ -44,6 +44,14 @@ void bt_hid_start_pairing(void);
 
 bt_hid_state_t bt_hid_get_state(void);
 
+/* Paired console's address (big endian, as printed). Returns false and
+ * zeros if none is paired. Thread safe. */
+bool bt_hid_get_host(uint8_t addr[6]);
+
+/* True while reconnecting waits because the console went to sleep (the
+ * 30 s pause that a button press ends). */
+bool bt_hid_reconnect_paused(void);
+
 /* Call when a button is pressed while not connected: ends the pause after
  * the console went to sleep and reconnects at once. */
 void bt_hid_button_pressed(void);
