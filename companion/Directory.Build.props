@@ -10,7 +10,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
 
     <!-- One version for the whole app; release builds override it with -p:Version=x.y.z -->
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <Company>JoyConESP</Company>
     <Product>JoyConESP Companion</Product>
     <Copyright>Copyright © JoyConESP contributors</Copyright>

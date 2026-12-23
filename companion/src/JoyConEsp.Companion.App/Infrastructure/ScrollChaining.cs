@@ -12,11 +12,19 @@ namespace JoyConEsp.Companion.App.Infrastructure;
 /// WPF's <see cref="ScrollViewer"/> marks every wheel event as handled, even when it is already at the
 /// top or bottom or has nothing to scroll. A list or text box inside a scrolling page then swallows the
 /// wheel and the page stops scrolling while the pointer is over it. This handler runs before the
-/// ScrollViewer's own one. If that ScrollViewer can't move in the wheel's direction, the handler takes
-/// the event and raises it again on the ScrollViewer's parent, so it bubbles to the next scroll area out.
+/// ScrollViewer's own one. If that ScrollViewer can't move in the wheel's direction, the handler finds
+/// the nearest enclosing ScrollViewer that can and scrolls it directly.
+/// <para>It never raises the event again: 1.0.1 to 1.0.4 re-raised it on the parent element, and where
+/// that parent's event route led back to the same ScrollViewer, the event went round forever and the
+/// app crashed with a stack overflow.</para>
 /// </remarks>
 public static class ScrollChaining
 {
+    /// <summary>Pixels one wheel notch scrolls, as WPF's ScrollViewer does (16 px per line).</summary>
+    internal static double PixelsPerNotch => Math.Max(1, SystemParameters.WheelScrollLines) * 16.0;
+
+    private const int MaxAncestors = 256;
+
     private static bool _registered;
 
     public static void Register()
@@ -40,24 +48,19 @@ public static class ScrollChaining
 
         if (CanScroll(viewer, e.Delta))
         {
-            return;
+            return; // the ScrollViewer's own handler scrolls it
         }
 
-        var parent = FindParentElement(viewer);
-        if (parent is null)
+        if (FindScrollableAncestor(viewer, e.Delta) is not { } outer)
         {
-            return;
+            return; // nothing can scroll: let the ScrollViewer take the event as usual
         }
 
         e.Handled = true;
-        parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
-        {
-            RoutedEvent = UIElement.MouseWheelEvent,
-            Source = viewer,
-        });
+        ScrollBy(outer, e.Delta);
     }
 
-    private static bool CanScroll(ScrollViewer viewer, int delta)
+    internal static bool CanScroll(ScrollViewer viewer, int delta)
     {
         if (viewer.ScrollableHeight <= 0 || viewer.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
         {
@@ -70,14 +73,58 @@ public static class ScrollChaining
             : viewer.VerticalOffset < viewer.ScrollableHeight - 0.5;
     }
 
-    private static UIElement? FindParentElement(DependencyObject child)
+    /// <summary>
+    /// The nearest ScrollViewer above <paramref name="start"/> that can scroll in the wheel's direction.
+    /// The walk is bounded and never visits an element twice, so an unusual tree can't loop it.
+    /// </summary>
+    internal static ScrollViewer? FindScrollableAncestor(DependencyObject start, int delta)
     {
-        var current = VisualTreeHelper.GetParent(child) ?? LogicalTreeHelper.GetParent(child);
-        while (current is not null and not UIElement)
+        var seen = new HashSet<DependencyObject> { start };
+        var current = ParentOf(start);
+        for (int i = 0; current is not null && i < MaxAncestors; i++)
         {
-            current = VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
+            if (!seen.Add(current))
+            {
+                return null;
+            }
+
+            if (current is ScrollViewer sv && CanScroll(sv, delta))
+            {
+                return sv;
+            }
+
+            current = ParentOf(current);
         }
 
-        return current as UIElement;
+        return null;
+    }
+
+    private static DependencyObject? ParentOf(DependencyObject child) =>
+        (child is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(child) : null)
+        ?? LogicalTreeHelper.GetParent(child);
+
+    private static void ScrollBy(ScrollViewer viewer, int delta)
+    {
+        if (viewer.CanContentScroll)
+        {
+            // Item-based scrolling: offsets count items, so step by lines like the ScrollViewer itself does.
+            for (int i = 0; i < Math.Max(1, SystemParameters.WheelScrollLines); i++)
+            {
+                if (delta > 0)
+                {
+                    viewer.LineUp();
+                }
+                else
+                {
+                    viewer.LineDown();
+                }
+            }
+
+            return;
+        }
+
+        // Pixel scrolling, in proportion to the delta so high-resolution wheels and touchpads stay smooth.
+        double target = viewer.VerticalOffset - delta / 120.0 * PixelsPerNotch;
+        viewer.ScrollToVerticalOffset(Math.Clamp(target, 0, viewer.ScrollableHeight));
     }
 }
