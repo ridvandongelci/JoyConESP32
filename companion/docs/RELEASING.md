@@ -77,7 +77,7 @@ stop seeing updates rather than seeing forged ones.
 The feed lists every firmware version the app can download. Keep the current `firmware-feed.json`
 from the previous release, or start fresh.
 
-1. Download the current feed (`https://doncon.axonarcade.com/firmware-feed.json`) into
+1. Download the current feed (`https://espcon.axonarcade.com/firmware-feed.json`) into
    `companion/artifacts/feed/`.
 2. Add the new package. Its URL is the asset's permanent URL in the **versioned** release:
    ```powershell
@@ -91,7 +91,7 @@ from the previous release, or start fresh.
    - Use `--channel beta` for pre-releases (`1.2.0-beta.1`). Beta users see stable releases too.
    - Re-adding the same version and channel replaces that entry.
    - `feed` writes `firmware-feed.json.sig` and `firmware-feed.json.keyid` next to the feed.
-3. The app fetches `https://doncon.axonarcade.com/firmware-feed.json` (`UpdateEndpoints.FirmwareFeedUrl`)
+3. The app fetches `https://espcon.axonarcade.com/firmware-feed.json` (`UpdateEndpoints.FirmwareFeedUrl`)
    and its `.sig` and `.keyid` next to it, so those three files must be served at that address
    (redirects to another https address are followed). Testers can point Settings → Advanced at another
    https URL (`AppSettings.FirmwareFeedUrl`).

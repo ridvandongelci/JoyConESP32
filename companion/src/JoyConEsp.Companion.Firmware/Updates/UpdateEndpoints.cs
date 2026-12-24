@@ -7,7 +7,7 @@ public static class UpdateEndpoints
     /// The signed firmware feed (its <c>.sig</c> and <c>.keyid</c> sit next to it). Checked when the app
     /// starts; when it can't be reached the app uses the newest downloaded or bundled firmware.
     /// </summary>
-    public const string FirmwareFeedUrl = "https://doncon.axonarcade.com/firmware-feed.json";
+    public const string FirmwareFeedUrl = "https://espcon.axonarcade.com/firmware-feed.json";
 
     /// <summary>Suffix of the detached feed signature (64 raw bytes).</summary>
     public const string SignatureSuffix = ".sig";
