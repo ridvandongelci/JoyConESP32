@@ -2,7 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace JoyConEsp.Companion.Input;
 
-/// <summary>The HID axes a game controller can report its sticks on (HID Generic Desktop usages 0x30–0x37).</summary>
+/// <summary>
+/// The HID axes a game controller can report its sticks on: Generic Desktop usages 0x30–0x37, and the
+/// Simulation page's rudder, throttle, accelerator and brake (some Bluetooth pads send a stick there).
+/// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<PadAxis>))]
 public enum PadAxis
 {
@@ -16,6 +19,10 @@ public enum PadAxis
     Rz,
     Slider,
     Dial,
+    Rudder,
+    Throttle,
+    Accelerator,
+    Brake,
 }
 
 /// <summary>

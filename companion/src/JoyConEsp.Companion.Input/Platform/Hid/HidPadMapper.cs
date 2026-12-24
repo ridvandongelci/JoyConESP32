@@ -30,7 +30,8 @@ internal sealed class HidAxis
 
     private float _centre;
     private float _reachPos, _reachNeg, _limitPos, _limitNeg;
-    private bool _centred;
+    private bool _centred, _parked;
+    private int _parkedAt;
 
     public HidAxis(int min, int max)
     {
@@ -59,6 +60,15 @@ internal sealed class HidAxis
             _centred = true;
             float mid = (Min + (float)Max) / 2f, half = Math.Max(1f, (Max - (float)Min) / 2f);
             if (Math.Abs(raw - mid) <= half * MaxCentreOffset) SetCentre(raw);
+            // Exactly at one end from the start: an unused axis some pads park there (a cheap Bluetooth pad
+            // sends Rz = -127 forever), or a trigger at rest. It reads centred until it moves.
+            _parked = raw == Min || raw == Max;
+            _parkedAt = raw;
+        }
+        if (_parked)
+        {
+            if (raw == _parkedAt) return 0f;
+            _parked = false;
         }
         float d = raw - _centre;
         if (d >= 0)
@@ -104,6 +114,21 @@ internal static class HidPadMapper
         GamepadButton.Back, GamepadButton.Start, GamepadButton.LeftThumb, GamepadButton.RightThumb,
         GamepadButton.Guide, GamepadButton.Share,
     ];
+
+    /// <summary>The <see cref="PadAxis"/> of a HID usage; None for anything else (the hat, wheels…).</summary>
+    public static PadAxis AxisFor(ushort page, ushort usage) => page switch
+    {
+        HidNative.UsagePageGenericDesktop => AxisFor(usage),
+        HidNative.UsagePageSimulation => usage switch
+        {
+            HidNative.UsageRudder => PadAxis.Rudder,
+            HidNative.UsageThrottle => PadAxis.Throttle,
+            HidNative.UsageAccelerator => PadAxis.Accelerator,
+            HidNative.UsageBrake => PadAxis.Brake,
+            _ => PadAxis.None,
+        },
+        _ => PadAxis.None,
+    };
 
     /// <summary>The <see cref="PadAxis"/> of a HID Generic Desktop usage; None for anything else (the hat, wheels…).</summary>
     public static PadAxis AxisFor(ushort usage) => usage switch

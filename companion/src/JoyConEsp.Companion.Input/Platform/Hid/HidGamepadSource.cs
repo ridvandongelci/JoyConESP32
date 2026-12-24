@@ -193,7 +193,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
     private readonly nint _preparsed;
     private readonly int _reportLength;
     private readonly ushort[] _usages;
-    private readonly (ushort Usage, HidAxis Axis, int Bits, bool Signed)[] _values;
+    private readonly (ushort Page, ushort Usage, HidAxis Axis, int Bits, bool Signed)[] _values;
     private readonly int _hatPositions = 8;
     private readonly HidAxis[] _fullAxes = HidPadMapper.NewFullReportAxes();
     private readonly Lock _stateLock = new();
@@ -206,7 +206,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
     private int _disposed;
 
     private HidGamepadDevice(string path, int index, nint handle, nint preparsed, int reportLength, ushort vid, ushort pid, string name,
-        (ushort, HidAxis, int, bool)[] values, int hatPositions, uint maxUsages, ILogger log)
+        (ushort, ushort, HidAxis, int, bool)[] values, int hatPositions, uint maxUsages, ILogger log)
     {
         Path = path;
         Index = index;
@@ -308,7 +308,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         return s.Length == 0 ? null : s;
     }
 
-    private static (ushort, HidAxis, int, bool)[] ReadValueCaps(nint preparsed, ushort count, out int hatPositions)
+    private static (ushort, ushort, HidAxis, int, bool)[] ReadValueCaps(nint preparsed, ushort count, out int hatPositions)
     {
         hatPositions = 8;
         if (count == 0) return [];
@@ -318,11 +318,11 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         {
             if (HidNative.HidP_GetValueCaps(HidNative.HidP_Input, p, ref len, preparsed) != HidNative.HIDP_STATUS_SUCCESS) return [];
         }
-        var list = new List<(ushort, HidAxis, int, bool)>();
+        var list = new List<(ushort, ushort, HidAxis, int, bool)>();
         for (int i = 0; i < len; i++)
         {
             var c = caps[i];
-            if (c.UsagePage != HidNative.UsagePageGenericDesktop) continue;
+            if (c.UsagePage is not (HidNative.UsagePageGenericDesktop or HidNative.UsagePageSimulation)) continue;
             int bits = c.BitSize;
             int min = c.LogicalMin, max = c.LogicalMax;
             bool signed = min < 0;
@@ -330,11 +330,12 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
             ushort first = c.UsageMin, last = c.IsRange != 0 ? c.UsageMax : c.UsageMin;
             for (int u = first; u <= last; u++)
             {
-                if (u is < HidNative.UsageX or > HidNative.UsageHat) continue;
-                if (u is > HidNative.UsageDial and < HidNative.UsageHat) continue; // wheels
-                if (list.Exists(v => v.Item1 == u)) continue;
-                if (u == HidNative.UsageHat) hatPositions = max - min + 1 == 4 ? 4 : 8;
-                list.Add(((ushort)u, new HidAxis(min, max), bits, signed));
+                ushort page = c.UsagePage;
+                bool hat = page == HidNative.UsagePageGenericDesktop && u == HidNative.UsageHat;
+                if (!hat && HidPadMapper.AxisFor(page, (ushort)u) == PadAxis.None) continue; // wheels, other controls
+                if (list.Exists(v => v.Item1 == page && v.Item2 == u)) continue;
+                if (hat) hatPositions = max - min + 1 == 4 ? 4 : 8;
+                list.Add((page, (ushort)u, new HidAxis(min, max), bits, signed));
             }
         }
         return [.. list];
@@ -462,19 +463,20 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
 
         HidAxis? z = null, rz = null, rx = null, ry = null;
         int rxv = 0, ryv = 0;
-        foreach (var (usage, axis, bits, signed) in _values)
+        foreach (var (page, usage, axis, bits, signed) in _values)
         {
-            if (HidNative.HidP_GetUsageValue(HidNative.HidP_Input, HidNative.UsagePageGenericDesktop, 0, usage, out uint raw, _preparsed, report, length)
+            if (HidNative.HidP_GetUsageValue(HidNative.HidP_Input, page, 0, usage, out uint raw, _preparsed, report, length)
                 != HidNative.HIDP_STATUS_SUCCESS) continue;
             any = true;
             int v = HidPadMapper.SignExtend(raw, bits, signed);
-            if (usage == HidNative.UsageHat)
+            if (page == HidNative.UsagePageGenericDesktop && usage == HidNative.UsageHat)
             {
                 HidPadMapper.ApplyHat(v - axis.Min, _hatPositions, ref pad);
                 continue;
             }
             float n = axis.Normalize(v);
-            axes[(int)HidPadMapper.AxisFor(usage)] = n;
+            axes[(int)HidPadMapper.AxisFor(page, usage)] = n;
+            if (page != HidNative.UsagePageGenericDesktop) continue; // only used when the user sets a stick up on it
             switch (usage)
             {
                 case HidNative.UsageX: pad.LeftX = n; break;

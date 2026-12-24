@@ -64,6 +64,8 @@ internal static unsafe partial class HidNative
     public const int HidP_Input = 0;
     public const ushort UsagePageGenericDesktop = 0x01;
     public const ushort UsagePageButton = 0x09;
+    public const ushort UsagePageSimulation = 0x02;
+    public const ushort UsageRudder = 0xBA, UsageThrottle = 0xBB, UsageAccelerator = 0xC4, UsageBrake = 0xC5;
     public const ushort UsageJoystick = 0x04;
     public const ushort UsageGamepad = 0x05;
     public const ushort UsageX = 0x30, UsageY = 0x31, UsageZ = 0x32, UsageRx = 0x33, UsageRy = 0x34, UsageRz = 0x35, UsageSlider = 0x36, UsageDial = 0x37, UsageHat = 0x39;

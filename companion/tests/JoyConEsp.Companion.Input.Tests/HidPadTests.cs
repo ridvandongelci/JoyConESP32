@@ -135,6 +135,21 @@ public class HidPadTests
         Assert.Equal(0f, axis.Normalize(2048), 3);
     }
 
+    [Fact]
+    public void AnAxisParkedAtOneEndReadsCentredUntilItMoves()
+    {
+        // A Bluetooth pad (0075:0100) declares Rz as -127..127 and sends -127 forever.
+        var axis = new HidAxis(-127, 127);
+        Assert.Equal(0f, axis.Normalize(-127));
+        Assert.Equal(0f, axis.Normalize(-127));
+        Assert.InRange(axis.Normalize(-60), -0.75f, -0.6f); // it moved: a real axis after all (60 of a 70 % reach)
+        Assert.Equal(-1f, axis.Normalize(-127));
+
+        var top = new HidAxis(0, 255);
+        Assert.Equal(0f, top.Normalize(255));
+        Assert.Equal(1f, new HidAxis(0, 4095).Normalize(4094)); // nearly at the end is a stick held at power-on
+    }
+
     [Theory]
     [InlineData(0xFFu, 8, true, -1)]
     [InlineData(0x80u, 8, true, -128)]

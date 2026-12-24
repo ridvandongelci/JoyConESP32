@@ -179,6 +179,29 @@ public class StickAxisTests
     [InlineData((ushort)0x39, PadAxis.None)] // the hat
     public void HidUsagesNameTheirAxis(ushort usage, PadAxis expected) => Assert.Equal(expected, HidPadMapper.AxisFor(usage));
 
+    [Theory]
+    [InlineData((ushort)0x01, (ushort)0x32, PadAxis.Z)]
+    [InlineData((ushort)0x02, (ushort)0xBA, PadAxis.Rudder)]
+    [InlineData((ushort)0x02, (ushort)0xBB, PadAxis.Throttle)]
+    [InlineData((ushort)0x02, (ushort)0xC4, PadAxis.Accelerator)]
+    [InlineData((ushort)0x02, (ushort)0xC5, PadAxis.Brake)]
+    [InlineData((ushort)0x02, (ushort)0xC8, PadAxis.None)] // steering
+    [InlineData((ushort)0x09, (ushort)0x01, PadAxis.None)] // a button
+    public void SimulationAxesCountToo(ushort page, ushort usage, PadAxis expected) => Assert.Equal(expected, HidPadMapper.AxisFor(page, usage));
+
+    [Fact]
+    public void FindsARightStickWhoseUpDownIsTheBrake()
+    {
+        // The 0075:0100 Bluetooth pad: right stick left/right on Z (-127..127), up/down on Brake (0..255,
+        // read the HID way as -1..1 around its middle), and Rz parked (reads centred).
+        static float[] Pad75(float x = 0, float y = 0) =>
+            Axes((PadAxis.X, 0), (PadAxis.Y, 0), (PadAxis.Z, x), (PadAxis.Rz, 0), (PadAxis.Accelerator, 0), (PadAxis.Brake, y));
+        var d = new StickAxisDetector(Pad(Pad75()));
+        Assert.Equal(StickDetectResult.Finished, Run(d, (x, y) => Pad75(x, y)));
+        Assert.Equal(new PadAxisBinding(PadAxis.Z, false), d.X);
+        Assert.Equal(new PadAxisBinding(PadAxis.Brake, true), d.Y);
+    }
+
     [Fact]
     public void ModelKeysAreVidColonPid() => Assert.Equal("054C:0CE6", PadAxesSnapshot.KeyFor(0x054C, 0x0CE6));
 }
