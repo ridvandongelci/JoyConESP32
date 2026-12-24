@@ -253,15 +253,17 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>
-    /// A key that goes to the Switch while capture is on. The keyboard hook normally keeps these from the
-    /// window; when Windows skips the hook for a moment, Space or Enter would press the button with focus
-    /// (such as the Capture switch, turning capture off).
+    /// While capture is on, keys mapped to the Switch, plus Space and Enter, don't reach the window's
+    /// controls. Space and Enter press the button with focus, which after a click is often the Capture
+    /// switch, so an unbound Space turned capture off. Mapped keys normally never get here (the keyboard
+    /// hook blocks them), but they do when Windows skips the hook for a moment.
     /// </summary>
     private bool IsCapturedKey(System.Windows.Input.KeyEventArgs e)
     {
         var engine = _services.GetRequiredService<IInputEngine>();
         if (engine.CaptureState != CaptureState.Active) return false;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key is Key.Space or Key.Enter) return true;
         int vk = KeyInterop.VirtualKeyFromKey(key);
         if (vk == 0) return false;
         foreach (var b in engine.Profile.Bindings)
