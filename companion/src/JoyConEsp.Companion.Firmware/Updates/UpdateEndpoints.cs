@@ -4,7 +4,7 @@ namespace JoyConEsp.Companion.Firmware.Updates;
 public static class UpdateEndpoints
 {
     /// <summary>The signed firmware feed (its <c>.sig</c> and <c>.keyid</c> sit next to it).</summary>
-    public const string FirmwareFeedUrl = "https://github.com/ridvandongelci/JoyConESP32/releases/latest/download/firmware-feed.json";
+    public const string FirmwareFeedUrl = "https://github.com/MissionController/JoyConESP32-Releases/releases/latest/download/firmware-feed.json";
 
     /// <summary>Suffix of the detached feed signature (64 raw bytes).</summary>
     public const string SignatureSuffix = ".sig";

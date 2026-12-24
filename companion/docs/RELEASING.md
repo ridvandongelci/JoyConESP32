@@ -84,14 +84,14 @@ from the previous release, or start fresh.
    SignTool feed --feed companion/artifacts/feed/firmware-feed.json `
                  --key D:\secure\joyconesp-release-2027\private.pem `
                  --add companion/artifacts/firmware/joyconesp-1.1.0.jcfw `
-                 --url https://github.com/ridvandongelci/JoyConESP32/releases/download/v1.1.0/joyconesp-1.1.0.jcfw `
+                 --url https://github.com/MissionController/JoyConESP32-Releases/releases/download/v1.1.0/joyconesp-1.1.0.jcfw `
                  --channel stable
    SignTool verify companion/artifacts/feed/firmware-feed.json
    ```
    - Use `--channel beta` for pre-releases (`1.2.0-beta.1`). Beta users see stable releases too.
    - Re-adding the same version and channel replaces that entry.
    - `feed` writes `firmware-feed.json.sig` and `firmware-feed.json.keyid` next to the feed.
-3. The app fetches `https://github.com/ridvandongelci/JoyConESP32/releases/latest/download/firmware-feed.json`
+3. The app fetches `https://github.com/MissionController/JoyConESP32-Releases/releases/latest/download/firmware-feed.json`
    (`UpdateEndpoints.FirmwareFeedUrl`), so the three feed files must be assets of the release GitHub
    marks as **Latest**. Testers can point Settings → Advanced at another https URL
    (`AppSettings.FirmwareFeedUrl`).
