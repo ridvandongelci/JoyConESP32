@@ -226,6 +226,29 @@ internal static unsafe partial class Native
     [LibraryImport("user32.dll")]
     public static partial short GetAsyncKeyState(int vKey);
 
+    // Power throttling (EcoQoS): Windows slows background processes, and a slowed low-level hook
+    // misses its deadline and is silently removed. Opting out keeps the hook (and the 4 ms tick) on time.
+    public const int ProcessPowerThrottling = 4, ThreadPowerThrottling = 3;
+    public const uint POWER_THROTTLING_EXECUTION_SPEED = 0x1, POWER_THROTTLING_CURRENT_VERSION = 1;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POWER_THROTTLING_STATE
+    {
+        public uint Version, ControlMask, StateMask;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial int SetProcessInformation(nint hProcess, int infoClass, void* info, uint size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial int SetThreadInformation(nint hThread, int infoClass, void* info, uint size);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetCurrentProcess();
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetCurrentThread();
+
     [LibraryImport("user32.dll")]
     public static partial int GetSystemMetrics(int nIndex);
 

@@ -211,7 +211,7 @@ public partial class MainWindow : FluentWindow
         // While "Press a key…" is open the key is for the binding, not the window: the input engine
         // normally keeps it from us, but when Windows skips its hook the key arrives here too, and Space or
         // Enter would press whatever button has focus behind the overlay.
-        if (ViewModel.Listen.IsOpen)
+        if (ViewModel.Listen.IsOpen || IsCapturedKey(e))
         {
             e.Handled = true;
             return;
@@ -248,7 +248,27 @@ public partial class MainWindow : FluentWindow
 
     private void OnPreviewKeyUp(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (ViewModel.Listen.IsOpen || ViewModel.StickSetup.IsOpen || ViewModel.ButtonSetup.IsOpen) e.Handled = true; // buttons click on Space key-up
+        // Buttons click on Space key-up.
+        if (ViewModel.Listen.IsOpen || ViewModel.StickSetup.IsOpen || ViewModel.ButtonSetup.IsOpen || IsCapturedKey(e)) e.Handled = true;
+    }
+
+    /// <summary>
+    /// A key that goes to the Switch while capture is on. The keyboard hook normally keeps these from the
+    /// window; when Windows skips the hook for a moment, Space or Enter would press the button with focus
+    /// (such as the Capture switch, turning capture off).
+    /// </summary>
+    private bool IsCapturedKey(System.Windows.Input.KeyEventArgs e)
+    {
+        var engine = _services.GetRequiredService<IInputEngine>();
+        if (engine.CaptureState != CaptureState.Active) return false;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        int vk = KeyInterop.VirtualKeyFromKey(key);
+        if (vk == 0) return false;
+        foreach (var b in engine.Profile.Bindings)
+        {
+            if (b.Source is { Kind: InputSourceKind.Key } src && src.Code == vk) return true;
+        }
+        return false;
     }
 
     private void ConnectionPill_Click(object sender, MouseButtonEventArgs e) => Navigate(AppPage.Device);

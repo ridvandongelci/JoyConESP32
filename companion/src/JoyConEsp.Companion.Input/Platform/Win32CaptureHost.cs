@@ -82,6 +82,8 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
     private int _lastAbsX, _lastAbsY;
     private long _hookKbTick, _rawKbTick, _hookMouseBtnTick, _rawMouseBtnTick;
     private ushort _lastRawVk; // the key that last moved _rawKbTick (for the watchdog's log)
+    private long _hookKbCalls, _hookKbCallsAtLastRaw; // to spot a raw key event the hook wasn't called for
+    private long _lastKbReinstallTick = long.MinValue / 2;
     // Best knowledge of which keys are down, written by whichever of the hook and raw input saw the
     // event (raw input never sees what the hook swallows). Used for the hotkey's modifiers, and by
     // raw input to find the hotkey itself while the hook is dead.
@@ -195,6 +197,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         try
         {
             _hInstance = Native.GetModuleHandleW(null);
+            OptOutOfPowerThrottling();
             _className = $"JoyConEsp.Input.{Environment.ProcessId}.{Interlocked.Increment(ref s_classCounter)}";
             fixed (char* cls = _className)
             {
@@ -401,20 +404,62 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         {
             _log.LogDebug("Keyboard hook watchdog: raw input saw VKey 0x{Vk:X2} but the hook has been silent for {Ms} ms.",
                 _lastRawVk, _rawKbTick - _hookKbTick);
-            LogHookReinstall("keyboard");
-            Native.UnhookWindowsHookEx(_kbHook);
-            Volatile.Write(ref _kbHook, 0);
-            ResetPhysicalState();
-            InstallKeyboardHook();
+            ReinstallKeyboardHook();
         }
         if (_mouseHook != 0 && _rawMouseBtnTick - _hookMouseBtnTick > WatchdogLagMs)
         {
             LogHookReinstall("mouse");
             Native.UnhookWindowsHookEx(_mouseHook);
             Volatile.Write(ref _mouseHook, 0);
-            ResetPhysicalState();
+            ResyncMouseButtons();
             InstallMouseHook();
         }
+    }
+
+    /// <summary>
+    /// Puts a new keyboard hook in place of one Windows stopped calling. Held keys stay held: raw input
+    /// kept track of them while the hook was gone, so a key held through the reinstall still counts.
+    /// </summary>
+    private void ReinstallKeyboardHook()
+    {
+        _lastKbReinstallTick = Environment.TickCount64;
+        LogHookReinstall("keyboard");
+        Native.UnhookWindowsHookEx(_kbHook);
+        Volatile.Write(ref _kbHook, 0);
+        for (int vk = 0; vk < _physKey.Length; vk++)
+        {
+            _physKey[vk] = _rawKey[vk];
+            if (_feeding) _shared.SetKey(vk, _rawKey[vk]);
+        }
+        InstallKeyboardHook();
+        _hookKbCallsAtLastRaw = _hookKbCalls;
+    }
+
+    /// <summary>Mouse buttons as Windows sees them now (after the mouse hook was reinstalled).</summary>
+    private void ResyncMouseButtons()
+    {
+        ReadOnlySpan<int> mouseVks = [VirtualKey.LeftButton, VirtualKey.RightButton, VirtualKey.MiddleButton, VirtualKey.XButton1, VirtualKey.XButton2];
+        for (int i = 0; i < mouseVks.Length; i++)
+        {
+            bool down = (Native.GetAsyncKeyState(mouseVks[i]) & 0x8000) != 0;
+            _physMouse[i] = down;
+            if (_feeding) _shared.SetMouseButton(i, down);
+        }
+    }
+
+    private void OptOutOfPowerThrottling()
+    {
+        var state = new Native.POWER_THROTTLING_STATE
+        {
+            Version = Native.POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask = Native.POWER_THROTTLING_EXECUTION_SPEED,
+            StateMask = 0, // controlled, and off
+        };
+        uint size = (uint)sizeof(Native.POWER_THROTTLING_STATE);
+        if (Native.SetProcessInformation(Native.GetCurrentProcess(), Native.ProcessPowerThrottling, &state, size) == 0)
+            _log.LogDebug("Couldn't turn off power throttling for the process (error {Error}).", Marshal.GetLastPInvokeError());
+        if (Native.SetThreadInformation(Native.GetCurrentThread(), Native.ThreadPowerThrottling, &state, size) == 0)
+            _log.LogDebug("Couldn't turn off power throttling for the input thread (error {Error}).", Marshal.GetLastPInvokeError());
     }
 
     /// <summary>
@@ -598,6 +643,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
     private bool OnKeyboardHook(KBDLLHOOKSTRUCT* k)
     {
         _hookKbTick = Environment.TickCount64;
+        _hookKbCalls++;
         int vk = NormalizeVk((int)k->vkCode, (int)k->scanCode, (k->flags & Native.LLKHF_EXTENDED) != 0);
         if ((uint)vk >= 255 || vk == 0) return false;
         bool down = (k->flags & Native.LLKHF_UP) == 0;
@@ -888,6 +934,18 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         if (vk is 0 or 0xFF) return;
         _rawKbTick = Environment.TickCount64;
         _lastRawVk = (ushort)vk;
+
+        // Windows calls the hook before it makes the raw input event (a key the hook swallows never gets
+        // here), so a raw event with no hook call since the last one is a key the hook missed. Put a new
+        // hook in place right away instead of waiting for the watchdog: until then no key is blocked, so
+        // Space or Enter would also press whatever button has focus in the app.
+        bool missed = _kbHook != 0 && _hookKbCalls == _hookKbCallsAtLastRaw;
+        _hookKbCallsAtLastRaw = _hookKbCalls;
+        if (missed && Environment.TickCount64 - _lastKbReinstallTick >= 500)
+        {
+            _log.LogDebug("The keyboard hook missed VKey 0x{Vk:X2}; reinstalling it now.", vk);
+            ReinstallKeyboardHook();
+        }
         bool e0 = (k->Flags & Native.RI_KEY_E0) != 0;
         vk = NormalizeVk(vk, k->MakeCode, e0);
         if ((uint)vk >= 255) return;
