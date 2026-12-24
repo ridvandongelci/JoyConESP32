@@ -7,12 +7,16 @@ using Microsoft.Extensions.Logging;
 namespace JoyConEsp.Companion.App.Services;
 
 /// <summary>
-/// Background update checks (when "Check for updates automatically" is on):
-/// shortly after start and then every 6 hours. App updates download quietly and
-/// wait for the user to restart; firmware updates are only offered (banner), never installed.
+/// Background update checks (when "Check for updates automatically" is on).
+/// Firmware: the feed is checked a few seconds after start (board connected or not), when a board
+/// connects, and every 6 hours; a newer package is downloaded into the cache so it's there when the
+/// feed can't be reached, and otherwise the newest downloaded or bundled firmware is used. Firmware is
+/// only offered (banner), never installed by itself.
+/// App: checked 20 seconds after start and every 6 hours; updates download quietly and wait for a restart.
 /// </summary>
 public sealed class UpdateCoordinator : BackgroundService
 {
+    private static readonly TimeSpan s_firmwareDelay = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan s_initialDelay = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_interval = TimeSpan.FromHours(6);
 
@@ -25,6 +29,7 @@ public sealed class UpdateCoordinator : BackgroundService
     private readonly ILogger<UpdateCoordinator> _log;
     private bool _checkedFirmwareThisConnection;
     private bool _notifiedAppUpdate;
+    private string? _notifiedFirmwareVersion;
 
     public UpdateCoordinator(IAppUpdateService app, FirmwareUpdateState firmware, IDongleManager dongle, ISettingsStore settings,
         INotificationService notify, IAppShell shell, ILogger<UpdateCoordinator> log)
@@ -44,14 +49,19 @@ public sealed class UpdateCoordinator : BackgroundService
         _firmware.Refresh();
         try
         {
-            await Task.Delay(s_initialDelay, stoppingToken).ConfigureAwait(false);
+            await Task.Delay(s_firmwareDelay, stoppingToken).ConfigureAwait(false);
+            if (_settings.Current.CheckForUpdates) await CheckFirmwareAsync(stoppingToken).ConfigureAwait(false);
+
+            await Task.Delay(s_initialDelay - s_firmwareDelay, stoppingToken).ConfigureAwait(false);
+            var first = true;
             while (!stoppingToken.IsCancellationRequested)
             {
                 if (_settings.Current.CheckForUpdates)
                 {
                     await CheckAppAsync(stoppingToken).ConfigureAwait(false);
-                    if (_dongle.State == DongleState.Connected) await CheckFirmwareAsync(stoppingToken).ConfigureAwait(false);
+                    if (!first) await CheckFirmwareAsync(stoppingToken).ConfigureAwait(false);
                 }
+                first = false;
                 await Task.Delay(s_interval, stoppingToken).ConfigureAwait(false);
             }
         }
@@ -88,9 +98,19 @@ public sealed class UpdateCoordinator : BackgroundService
 
     private async Task CheckFirmwareAsync(CancellationToken ct)
     {
-        await _firmware.CheckOnlineAsync(ct).ConfigureAwait(false);
-        if (_firmware.UpdateAvailable && !_firmware.IsSkipped)
+        try
         {
+            await _firmware.CheckOnlineAsync(ct).ConfigureAwait(false);
+            await _firmware.PrefetchAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogInformation(ex, "Background firmware check failed");
+        }
+
+        if (_firmware.UpdateAvailable && !_firmware.IsSkipped && _firmware.AvailableVersion != _notifiedFirmwareVersion)
+        {
+            _notifiedFirmwareVersion = _firmware.AvailableVersion;
             _notify.Notify("Firmware update available",
                 $"Version {_firmware.AvailableVersion} is ready for your board. Install it from the Dashboard when it suits you.",
                 NotifyKind.Info, important: false);

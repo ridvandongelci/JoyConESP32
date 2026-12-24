@@ -75,7 +75,7 @@ Any failure rejects the package with a specific reason.
 
 ## Update feed: `firmware-feed.json`
 
-The app fetches the feed from a configurable URL (`AppSettings.FirmwareFeedUrl`), with a default set in `UpdateEndpoints`. A detached signature sits next to it: `firmware-feed.json.sig` (64-byte raw signature) and `firmware-feed.json.keyid`.
+The app fetches the feed from a configurable URL (`AppSettings.FirmwareFeedUrl`), with a default set in `UpdateEndpoints` (`https://doncon.axonarcade.com/firmware-feed.json`). It checks when it starts and downloads a newer package into its cache right away; when the feed can't be reached it uses the newest downloaded package, or else the bundled one. A detached signature sits next to it: `firmware-feed.json.sig` (64-byte raw signature) and `firmware-feed.json.keyid`.
 
 ```json
 {

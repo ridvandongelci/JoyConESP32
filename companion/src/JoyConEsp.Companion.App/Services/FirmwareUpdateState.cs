@@ -91,6 +91,43 @@ public sealed class FirmwareUpdateState
         return OnlineRelease;
     }
 
+    /// <summary>
+    /// Downloads <see cref="OnlineRelease"/> into the firmware cache when it's newer than every local
+    /// package, so it's still available the next time the feed can't be reached. Failures are logged;
+    /// the newest downloaded or bundled package stays in use.
+    /// </summary>
+    public async Task PrefetchAsync(CancellationToken ct = default)
+    {
+        var release = OnlineRelease;
+        if (release is null)
+        {
+            return;
+        }
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var local = _firmware.GetBestLocalPackage();
+            if (local is not null && !_firmware.IsNewer(release.Version, local.Version))
+            {
+                return;
+            }
+
+            _log.LogInformation("Downloading firmware {Version} so it's available offline", release.Version);
+            LocalPackage = await _firmware.DownloadAsync(release, null, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogWarning("Couldn't download firmware {Version} in the background ({Message}); using {Local}",
+                release.Version, ex.Message, LocalPackage?.Version ?? "no local firmware");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        Refresh();
+    }
+
     /// <summary>The package to install for an update: downloads the online release if it's the newest.</summary>
     public async Task<FirmwarePackage> GetPackageForUpdateAsync(IProgress<double>? progress, CancellationToken ct)
     {
