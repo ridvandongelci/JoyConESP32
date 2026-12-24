@@ -209,7 +209,7 @@ public sealed partial class PadStickRow : ObservableObject
             ? "Connect a gamepad to set up its axes. Xbox controllers don't need it."
             : HasCustomAxes
                 ? $"{pad.Name}: reads the {StickSetupViewModel.Describe(x!, y!)}, set up by you"
-                : $"{pad.Name}: axes found automatically";
+                : $"{pad.Name}: axes found automatically. Using another controller? Move its stick first.";
     }
 
     [RelayCommand]

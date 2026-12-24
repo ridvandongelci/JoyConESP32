@@ -84,6 +84,38 @@ internal sealed class HidAxis
     public float Normalize01(int raw) => Math.Clamp((raw - (float)Min) / Math.Max(1f, Max - (float)Min), 0f, 1f);
 }
 
+/// <summary>
+/// Some pads (a Bluetooth pad, 0075:0100) send each D-pad direction twice: on the hat and as a button
+/// (13–16, where most pads put Home and Capture), so the D-pad pressed Home. A button numbered 13 or more
+/// that goes down in the same report as the hat moves is taken as such a copy and ignored; pressed on its
+/// own later, it counts as a real button again.
+/// </summary>
+internal sealed class HatCopyFilter
+{
+    /// <summary>Buttons 13..64: the low twelve are the face, shoulder, trigger, menu and stick buttons on every layout.</summary>
+    private const ulong Candidates = ~((1UL << 12) - 1);
+
+    private ulong _previous, _copies;
+    private int _previousHat = -1;
+
+    /// <summary>Button numbers taken as D-pad copies (bit n-1 = button n).</summary>
+    public ulong Copies => _copies;
+
+    /// <param name="raw">HID buttons held (bit n-1 = button n).</param>
+    /// <param name="hat">The hat's position, 0..7 clockwise from up; anything else = centred.</param>
+    /// <returns><paramref name="raw"/> without the D-pad copies.</returns>
+    public ulong Filter(ulong raw, int hat)
+    {
+        if ((uint)hat >= 8) hat = -1;
+        ulong pressed = raw & ~_previous;
+        if (hat != _previousHat && hat >= 0) _copies |= pressed & Candidates;
+        else _copies &= ~pressed; // went down without the hat: a real button
+        _previous = raw;
+        _previousHat = hat;
+        return raw & ~_copies;
+    }
+}
+
 /// <summary>Turns HID pad reports into <see cref="GamepadState"/> (Xbox positions).</summary>
 internal static class HidPadMapper
 {
@@ -204,6 +236,48 @@ internal static class HidPadMapper
             else bits |= GamepadState.Bit(b);
         }
         pad.Buttons = (pad.Buttons & DPadBits) | bits;
+        pad.LeftTrigger = lt;
+        pad.RightTrigger = rt;
+    }
+
+    /// <summary>Bit n-1 for each pressed HID button n (1..64).</summary>
+    public static ulong RawMask(ReadOnlySpan<ushort> pressedUsages)
+    {
+        ulong mask = 0;
+        foreach (var u in pressedUsages)
+        {
+            if (u is >= 1 and <= 64) mask |= 1UL << (u - 1);
+        }
+        return mask;
+    }
+
+    /// <summary>The HID button numbers in <paramref name="mask"/>, lowest first.</summary>
+    public static IEnumerable<ushort> Usages(ulong mask)
+    {
+        for (int i = 0; i < 64; i++)
+        {
+            if ((mask & (1UL << i)) != 0) yield return (ushort)(i + 1);
+        }
+    }
+
+    /// <summary>
+    /// Buttons from the user's set-up: <paramref name="map"/> gives each gamepad button's HID number;
+    /// unlisted buttons do nothing. With a hat the D-pad comes from it (see <see cref="ApplyHat"/>),
+    /// otherwise from the D-pad buttons in the map.
+    /// </summary>
+    public static void ApplyButtonLayout(IReadOnlyDictionary<GamepadButton, int> map, ulong raw, bool hasHat, ref GamepadState pad)
+    {
+        uint bits = 0;
+        float lt = 0, rt = 0;
+        foreach (var (button, number) in map)
+        {
+            if (number is < 1 or > 64 || (raw & (1UL << (number - 1))) == 0) continue;
+            if (button == GamepadButton.LeftTrigger) lt = 1;
+            else if (button == GamepadButton.RightTrigger) rt = 1;
+            else bits |= GamepadState.Bit(button);
+        }
+        if (hasHat) bits = (bits & ~DPadBits) | (pad.Buttons & DPadBits);
+        pad.Buttons = bits;
         pad.LeftTrigger = lt;
         pad.RightTrigger = rt;
     }

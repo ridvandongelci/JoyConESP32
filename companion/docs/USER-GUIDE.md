@@ -90,6 +90,10 @@ A ⚠ on a key means it also presses something else. That's allowed, so one key 
   - **Buttons:** choose what every button and trigger presses on the Switch, or *Nothing*. Press a button on
     your gamepad and its row lights up. Until you change a row, *Match button positions* picks the default
     (Xbox A as Switch B, by position, or as A, by label). **Reset to default layout** undoes your changes.
+    If a button presses the wrong thing or nothing at all, click **Set up buttons…** and press each button
+    when asked (**Skip** the ones your controller doesn't have). Like the stick set-up, it's saved for that
+    model of controller in every profile. With several controllers connected, press a button on the one you
+    want first, so the app shows it.
 - **Shortcuts and macros tab:** keys for capture on/off, next/previous profile, tap/remove amiibo, walk,
   recenter motion aim, release everything, and your macros.
 
@@ -147,6 +151,7 @@ needs encrypted 540-byte NTAG215 dumps of figures you own, as made by common ami
 | Keys type into other apps while playing | Settings → turn on "Keep mapped keys away from other apps". |
 | The mouse pointer escapes the window | Settings → turn on "Lock the mouse pointer while capturing". |
 | A gamepad stick moves the wrong way or does nothing | Controls → Gamepad → **Set up axes…** on that stick. |
+| A gamepad button presses the wrong thing, or Home does nothing | Controls → Gamepad → **Set up buttons…**. |
 | The camera only turns with fast mouse movement | Controls → Mouse → raise **Small-movement boost**. |
 | A game doesn't react to the amiibo | Make sure the controller type is Pro Controller or right Joy-Con, and tap the amiibo when the game shows the "touch amiibo" screen. |
 

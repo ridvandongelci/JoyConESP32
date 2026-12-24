@@ -32,9 +32,9 @@ public enum PadAxis
 public sealed record PadAxisBinding(PadAxis Axis, bool Invert);
 
 /// <summary>
-/// Which HID axes a gamepad model reports its sticks on, set up by the user on the Gamepad tab
-/// ("push right, left, up, down"). Saved per model (<see cref="PadAxesSnapshot.DeviceKey"/>). A stick
-/// left null keeps the automatic mapping.
+/// How a gamepad model reports its sticks and buttons, set up by the user on the Gamepad tab ("push right,
+/// left, up, down", "press the bottom face button…"). Saved per model (<see cref="PadAxesSnapshot.DeviceKey"/>).
+/// A stick left null, or <see cref="Buttons"/> left null, keeps the automatic mapping.
 /// </summary>
 public sealed class PadAxisLayout
 {
@@ -46,14 +46,25 @@ public sealed class PadAxisLayout
     public PadAxisBinding? RightX { get; set; }
     public PadAxisBinding? RightY { get; set; }
 
+    /// <summary>
+    /// The HID button number (1 = the first) of each gamepad button; buttons missing here do nothing, so
+    /// copies of the D-pad some pads send as buttons are ignored. Null = automatic numbering.
+    /// </summary>
+    public Dictionary<GamepadButton, int>? Buttons { get; set; }
+
     [JsonIgnore] public bool HasLeft => LeftX is not null && LeftY is not null;
     [JsonIgnore] public bool HasRight => RightX is not null && RightY is not null;
-    [JsonIgnore] public bool IsEmpty => LeftX is null && LeftY is null && RightX is null && RightY is null;
+    [JsonIgnore] public bool IsEmpty => LeftX is null && LeftY is null && RightX is null && RightY is null && Buttons is null;
 
     /// <summary>True if any stick reads <paramref name="axis"/>.</summary>
     public bool Uses(PadAxis axis) => axis != PadAxis.None && (LeftX?.Axis == axis || LeftY?.Axis == axis || RightX?.Axis == axis || RightY?.Axis == axis);
 
-    public PadAxisLayout Clone() => (PadAxisLayout)MemberwiseClone();
+    public PadAxisLayout Clone()
+    {
+        var copy = (PadAxisLayout)MemberwiseClone();
+        copy.Buttons = Buttons is null ? null : new Dictionary<GamepadButton, int>(Buttons);
+        return copy;
+    }
 }
 
 /// <summary>
@@ -62,6 +73,18 @@ public sealed class PadAxisLayout
 /// </summary>
 public sealed record PadAxesSnapshot(string DeviceKey, string Name, float[] Values)
 {
+    /// <summary>HID buttons held (bit n-1 = button n, up to 64), before any mapping.</summary>
+    public ulong RawButtons { get; init; }
+
+    /// <summary>The pad has a hat switch, so its D-pad needs no set-up.</summary>
+    public bool HasHat { get; init; }
+
+    /// <summary>
+    /// Its buttons are known and can't be set up: a Switch Pro Controller (its full report has no HID
+    /// button numbers).
+    /// </summary>
+    public bool KnownButtons { get; init; }
+
     public float this[PadAxis axis] => Values[(int)axis];
 
     public bool Has(PadAxis axis) => axis != PadAxis.None && !float.IsNaN(Values[(int)axis]);

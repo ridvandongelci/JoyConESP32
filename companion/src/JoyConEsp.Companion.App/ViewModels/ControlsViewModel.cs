@@ -32,15 +32,17 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
     private readonly IInputEngine _engine;
     private readonly System.Windows.Threading.DispatcherTimer _padTimer;
     private readonly StickSetupViewModel _stickSetup;
+    private readonly ButtonSetupViewModel _buttonSetup;
     private readonly ISettingsStore _settings;
     private string? _axesShownFor = "";
     private bool _syncing;
 
     public ControlsViewModel(ProfileManager profiles, IProfileStore store, ProfileEditSession session, IDongleManager dongle, ListenOverlayViewModel listen,
-        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, IInputEngine engine, StickSetupViewModel stickSetup,
+        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, IInputEngine engine, StickSetupViewModel stickSetup, ButtonSetupViewModel buttonSetup,
         ISettingsStore settings, ILogger<ControlsViewModel> log)
     {
         _stickSetup = stickSetup;
+        _buttonSetup = buttonSetup;
         _settings = settings;
         _engine = engine;
         _profiles = profiles;
@@ -396,6 +398,49 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
         _axesShownFor = pad?.DeviceKey;
         var layout = pad is null ? null : _settings.Current.PadAxisLayouts?.GetValueOrDefault(pad.DeviceKey);
         foreach (var row in PadStickRows) row.ShowAxes(pad, layout);
+
+        CanSetUpPadButtons = pad is { KnownButtons: false };
+        HasCustomPadButtons = pad is not null && layout?.Buttons is not null;
+        PadButtonsText = pad switch
+        {
+            null => "Connect a gamepad to set up its buttons. Xbox controllers don't need it.",
+            { KnownButtons: true } => $"{pad.Name}: buttons known. To set up another controller, press one of its buttons first.",
+            _ when HasCustomPadButtons => $"{pad.Name}: {layout!.Buttons!.Count} buttons set up by you",
+            _ => $"{pad.Name}: buttons found automatically",
+        };
+    }
+
+    [ObservableProperty] private string _padButtonsText = "";
+    [ObservableProperty] private bool _canSetUpPadButtons;
+    [ObservableProperty] private bool _hasCustomPadButtons;
+
+    [RelayCommand]
+    private async Task SetUpPadButtonsAsync()
+    {
+        var outcome = await _buttonSetup.RunAsync().ConfigureAwait(true);
+        switch (outcome)
+        {
+            case StickSetupOutcome.NoGamepad:
+                await _dialogs.ShowMessageAsync("No gamepad to set up",
+                    "Connect the gamepad (USB or Bluetooth) and try again. Xbox controllers and Switch Pro Controllers " +
+                    "always report their buttons the standard way, so they don't need this.").ConfigureAwait(true);
+                break;
+            case StickSetupOutcome.Saved:
+                _notify.Notify("Buttons set up", $"Found {_buttonSetup.LastFound} buttons. Saved for this controller in every profile.", NotifyKind.Success);
+                break;
+            case StickSetupOutcome.Stopped:
+                _notify.Notify("Button set-up stopped", "The gamepad disconnected, or nothing was pressed for 30 seconds. Nothing was changed.", NotifyKind.Warning);
+                break;
+        }
+        ShowStickAxes(force: true);
+    }
+
+    [RelayCommand]
+    private async Task ResetPadButtonsAsync()
+    {
+        if (_engine.GetGamepadAxes() is not { } pad) return;
+        await _buttonSetup.ResetAsync(pad.DeviceKey).ConfigureAwait(true);
+        ShowStickAxes(force: true);
     }
 
     public async Task SetUpStickAxesAsync(bool leftStick)

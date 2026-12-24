@@ -264,8 +264,9 @@
             <!-- ===== Gamepad ===== -->
             <TabItem Header="Gamepad">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,12,0">
-                    <StackPanel Margin="0,8,0,16" IsEnabled="{Binding CanEdit}">
-                        <Border Style="{StaticResource Surface}" Padding="20,8">
+                    <!-- Profile settings are greyed out on built-in profiles; the stick and button set-ups belong to the controller and always work. -->
+                    <StackPanel Margin="0,8,0,16">
+                        <Border Style="{StaticResource Surface}" Padding="20,8" IsEnabled="{Binding CanEdit}">
                             <StackPanel>
                                 <Grid Style="{StaticResource SettingRow}">
                                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -309,7 +310,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Text="Sticks" Style="{StaticResource SectionTitle}" />
                             <ui:Button Grid.Column="1" Content="Reset to default layout" Icon="{ui:SymbolIcon ArrowReset24}" Appearance="Transparent"
-                                       VerticalAlignment="Bottom" Margin="0,0,0,4" Command="{Binding ResetPadLayoutCommand}"
+                                       VerticalAlignment="Bottom" Margin="0,0,0,4" Command="{Binding ResetPadLayoutCommand}" IsEnabled="{Binding CanEdit}"
                                        Visibility="{Binding HasCustomPadLayout, Converter={StaticResource VisibleWhen}}"
                                        ToolTip="Every gamepad button and stick goes back to the matching Switch button and stick" />
                         </Grid>
@@ -333,12 +334,12 @@
                                                            ToolTip="Stick moves the wrong way or not at all? Push it right, left, up and down and the app finds the axes it uses." />
                                                 <TextBlock Text="{Binding AxesText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                             </DockPanel>
-                                            <CheckBox Grid.Column="1" Content="Invert left/right" IsChecked="{Binding InvertX}" Margin="0,0,16,0" VerticalAlignment="Center"
+                                            <CheckBox Grid.Column="1" Content="Invert left/right" IsChecked="{Binding InvertX}" IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: invert left and right'}" />
-                                            <CheckBox Grid.Column="2" Content="Invert up/down" IsChecked="{Binding InvertY}" Margin="0,0,16,0" VerticalAlignment="Center"
+                                            <CheckBox Grid.Column="2" Content="Invert up/down" IsChecked="{Binding InvertY}" IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: invert up and down'}" />
                                             <TextBlock Grid.Column="3" Text="goes to" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                            <ComboBox Grid.Column="4" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name"
+                                            <ComboBox Grid.Column="4" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name" IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                       VerticalAlignment="Center" AutomationProperties.Name="{Binding Title, StringFormat='{}{0} moves'}" />
                                         </Grid>
                                     </DataTemplate>
@@ -350,7 +351,17 @@
                         <TextBlock Text="Buttons" Style="{StaticResource SectionTitle}" />
                         <Border Style="{StaticResource Surface}" Padding="20,8">
                             <StackPanel>
-                                <Grid Style="{StaticResource SettingRow}" Visibility="{Binding UsesDefaultPadButtons, Converter={StaticResource VisibleWhen}}">
+                                <!-- Which HID button is which on the connected gamepad, with the set-up -->
+                                <DockPanel Margin="0,10,0,10" LastChildFill="True">
+                                    <ui:Button DockPanel.Dock="Right" Content="Reset buttons" Appearance="Transparent" Margin="8,0,0,0"
+                                               Command="{Binding ResetPadButtonsCommand}" Visibility="{Binding HasCustomPadButtons, Converter={StaticResource VisibleWhen}}"
+                                               ToolTip="Go back to the button numbering the app guesses by itself" />
+                                    <ui:Button DockPanel.Dock="Right" Content="Set up buttons…" Icon="{ui:SymbolIcon Games24}"
+                                               Command="{Binding SetUpPadButtonsCommand}" IsEnabled="{Binding CanSetUpPadButtons}"
+                                               ToolTip="A button presses the wrong thing, or one does nothing? Press each button when asked and the app learns your controller." />
+                                    <TextBlock Text="{Binding PadButtonsText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <Grid Style="{StaticResource SettingRow}" Visibility="{Binding UsesDefaultPadButtons, Converter={StaticResource VisibleWhen}}" IsEnabled="{Binding CanEdit}">
                                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Match button positions" Style="{StaticResource Body}" FontWeight="SemiBold" />
@@ -360,7 +371,7 @@
                                 </Grid>
                                 <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,4"
                                            Text="Press a button on your gamepad to find its row. Pick “Nothing” to turn a button off, for example to use it only for a shortcut." />
-                                <ItemsControl ItemsSource="{Binding PadButtonRows}" Focusable="False">
+                                <ItemsControl ItemsSource="{Binding PadButtonRows}" Focusable="False" IsEnabled="{Binding CanEdit}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type ctl:PadButtonRow}">
                                             <Border x:Name="RowBorder" CornerRadius="6" Padding="8,4" Margin="-8,1" Background="Transparent">

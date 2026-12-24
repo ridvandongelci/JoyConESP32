@@ -201,6 +201,10 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
     private readonly float[] _raw = PadAxesSnapshot.EmptyValues();      // under _stateLock
     private GamepadState _state;
     private volatile PadAxisLayout? _axisLayout;
+    private readonly HatCopyFilter _hatCopies = new();   // reader thread only
+    private readonly bool _hasHat;
+    private ulong _parseButtons;                          // reader thread only: HID buttons of the last report
+    private ulong _rawButtons;                            // under _stateLock
     private Thread? _thread;
     private volatile bool _stopping, _alive = true;
     private int _disposed;
@@ -219,6 +223,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         Layout = HidPadMapper.LayoutFor(vid);
         _values = values;
         _hatPositions = hatPositions;
+        _hasHat = Array.Exists(values, v => v.Item1 == HidNative.UsagePageGenericDesktop && v.Item2 == HidNative.UsageHat);
         _usages = new ushort[Math.Max(1, maxUsages)];
         _log = log;
         _state = new GamepadState { Connected = true, NintendoLayout = Layout == HidPadLayout.Nintendo };
@@ -245,7 +250,18 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
     /// <summary>The latest raw axis readings (see <see cref="PadAxesSnapshot"/>).</summary>
     public PadAxesSnapshot Axes
     {
-        get { lock (_stateLock) return new PadAxesSnapshot(DeviceKey, Name, (float[])_raw.Clone()); }
+        get
+        {
+            lock (_stateLock)
+            {
+                return new PadAxesSnapshot(DeviceKey, Name, (float[])_raw.Clone())
+                {
+                    RawButtons = _rawButtons,
+                    HasHat = _hasHat,
+                    KnownButtons = Layout == HidPadLayout.Nintendo,
+                };
+            }
+        }
     }
 
     /// <summary>Environment.TickCount64 of the last real use (a button, a trigger or a stick pushed past halfway); 0 = never.</summary>
@@ -409,6 +425,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         var layout = _axisLayout;
         var axes = _parseRaw;
         bool parsed = false;
+        _parseButtons = 0;
         if (Layout == HidPadLayout.Nintendo && report.Length >= 12 && report[0] is 0x30 or 0x31 or 0x32 or 0x33)
         {
             parsed = HidPadMapper.TryParseNintendoFull(report, _fullAxes, ref pad);
@@ -431,7 +448,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
 
         pad.Connected = true;
         pad.NintendoLayout = Layout == HidPadLayout.Nintendo;
-        if (pad.Buttons != 0 || pad.LeftTrigger > ActiveThreshold || pad.RightTrigger > ActiveThreshold ||
+        if (pad.Buttons != 0 || _parseButtons != 0 || pad.LeftTrigger > ActiveThreshold || pad.RightTrigger > ActiveThreshold ||
             Math.Abs(pad.LeftX) > ActiveThreshold || Math.Abs(pad.LeftY) > ActiveThreshold ||
             Math.Abs(pad.RightX) > ActiveThreshold || Math.Abs(pad.RightY) > ActiveThreshold)
         {
@@ -441,6 +458,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         {
             _state = pad;
             axes.CopyTo(_raw, 0);
+            _rawButtons = _parseButtons;
         }
     }
 
@@ -455,11 +473,9 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         {
             st = HidNative.HidP_GetUsages(HidNative.HidP_Input, HidNative.UsagePageButton, 0, u, ref count, _preparsed, report, length);
         }
-        if (st == HidNative.HIDP_STATUS_SUCCESS)
-        {
-            HidPadMapper.ApplyButtons(Layout, _usages.AsSpan(0, (int)count), ref pad);
-            any = true;
-        }
+        bool haveButtons = st == HidNative.HIDP_STATUS_SUCCESS;
+        if (haveButtons) any = true;
+        int hat = -1;
 
         HidAxis? z = null, rz = null, rx = null, ry = null;
         int rxv = 0, ryv = 0;
@@ -471,7 +487,9 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
             int v = HidPadMapper.SignExtend(raw, bits, signed);
             if (page == HidNative.UsagePageGenericDesktop && usage == HidNative.UsageHat)
             {
-                HidPadMapper.ApplyHat(v - axis.Min, _hatPositions, ref pad);
+                hat = v - axis.Min;
+                HidPadMapper.ApplyHat(hat, _hatPositions, ref pad);
+                if (_hatPositions == 4) hat = (uint)hat < 4 ? hat * 2 : -1;
                 continue;
             }
             float n = axis.Normalize(v);
@@ -485,6 +503,25 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
                 case HidNative.UsageRz: rz = axis; break;
                 case HidNative.UsageRx: rx = axis; rxv = v; break;
                 case HidNative.UsageRy: ry = axis; ryv = v; break;
+            }
+        }
+
+        // Buttons, after the hat so copies of the D-pad can be told apart.
+        if (haveButtons)
+        {
+            ulong buttons = HidPadMapper.RawMask(_usages.AsSpan(0, (int)count));
+            _parseButtons = buttons;
+            if (layout?.Buttons is { } map)
+            {
+                HidPadMapper.ApplyButtonLayout(map, buttons, _hasHat, ref pad);
+            }
+            else
+            {
+                ulong kept = _hasHat ? _hatCopies.Filter(buttons, hat) : buttons;
+                Span<ushort> usages = stackalloc ushort[64];
+                int n = 0;
+                foreach (var u in HidPadMapper.Usages(kept)) usages[n++] = u;
+                HidPadMapper.ApplyButtons(Layout, usages[..n], ref pad);
             }
         }
 

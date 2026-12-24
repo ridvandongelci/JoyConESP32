@@ -94,6 +94,7 @@ public sealed class SettingsTests : IDisposable
             Name = "Generic pad",
             RightX = new PadAxisBinding(PadAxis.Z, false),
             RightY = new PadAxisBinding(PadAxis.Slider, true),
+            Buttons = new() { [GamepadButton.Guide] = 17, [GamepadButton.A] = 1 },
         });
 
         string json = File.ReadAllText(file);
@@ -108,6 +109,9 @@ public sealed class SettingsTests : IDisposable
         Assert.Null(layout.LeftX);
         Assert.Equal(new PadAxisBinding(PadAxis.Z, false), layout.RightX);
         Assert.Equal(new PadAxisBinding(PadAxis.Slider, true), layout.RightY);
+        Assert.Contains("\"Guide\": 17", json, StringComparison.Ordinal);
+        Assert.Equal(17, layout.Buttons![GamepadButton.Guide]);
+        Assert.Equal(1, layout.Buttons[GamepadButton.A]);
     }
 
     [Fact]

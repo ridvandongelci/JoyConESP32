@@ -216,9 +216,13 @@ public partial class MainWindow : FluentWindow
             e.Handled = true;
             return;
         }
-        if (ViewModel.StickSetup.IsOpen)
+        if (ViewModel.StickSetup.IsOpen || ViewModel.ButtonSetup.IsOpen)
         {
-            if (e.Key == Key.Escape) ViewModel.StickSetup.Cancel();
+            if (e.Key == Key.Escape)
+            {
+                ViewModel.StickSetup.Cancel();
+                ViewModel.ButtonSetup.Cancel();
+            }
             e.Handled = true;
             return;
         }
@@ -244,7 +248,7 @@ public partial class MainWindow : FluentWindow
 
     private void OnPreviewKeyUp(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (ViewModel.Listen.IsOpen || ViewModel.StickSetup.IsOpen) e.Handled = true; // buttons click on Space key-up
+        if (ViewModel.Listen.IsOpen || ViewModel.StickSetup.IsOpen || ViewModel.ButtonSetup.IsOpen) e.Handled = true; // buttons click on Space key-up
     }
 
     private void ConnectionPill_Click(object sender, MouseButtonEventArgs e) => Navigate(AppPage.Device);

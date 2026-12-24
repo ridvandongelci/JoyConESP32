@@ -217,6 +217,34 @@
             </Border>
         </Grid>
 
+        <!-- "Press the bottom face button…" overlay (gamepad button set-up) -->
+        <Grid Grid.Row="0" Grid.RowSpan="2" Background="#99000000"
+              Visibility="{Binding ButtonSetup.IsOpen, Converter={StaticResource VisibleWhen}}">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32,24" CornerRadius="12" Width="520"
+                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="Set up the buttons" Style="{StaticResource CardTitle}" FontSize="18" />
+                    <TextBlock Text="{Binding ButtonSetup.PadName}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                    <TextBlock Text="{Binding ButtonSetup.Instruction}" Style="{StaticResource Body}" FontSize="20" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,28,0,4"
+                               AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock Text="{Binding ButtonSetup.Hint}" Style="{StaticResource Caption}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ButtonSetup.Problem}" Style="{StaticResource Caption}" Foreground="{StaticResource CaptureBrush}" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Visibility="{Binding ButtonSetup.Problem, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,24,0,16"
+                               Text="{Binding ButtonSetup.StepText}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <ui:Button Content="Skip" Margin="0,0,8,0" Command="{Binding ButtonSetup.SkipCommand}"
+                                   ToolTip="Your controller doesn't have this button" />
+                        <ui:Button Content="Start over" Margin="0,0,8,0" Command="{Binding ButtonSetup.RestartCommand}" />
+                        <ui:Button Content="Cancel" Command="{Binding ButtonSetup.CancelCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
         <!-- In-window dialogs -->
         <ui:ContentDialogHost x:Name="DialogHost" Grid.Row="0" Grid.RowSpan="2" />
     </Grid>
