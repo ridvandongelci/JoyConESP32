@@ -8,7 +8,7 @@
                  xmlns:pages="clr-namespace:JoyConEsp.Companion.App.Views.Pages"
                  mc:Ignorable="d"
                  d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel}"
-                 Title="JoyConESP Companion"
+                 Title="ESPCon"
                  Width="1180" Height="780" MinWidth="1000" MinHeight="680"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
@@ -22,7 +22,7 @@
         </Grid.RowDefinitions>
 
         <!-- Title bar: name, connection pill, capture toggle -->
-        <ui:TitleBar x:Name="AppTitleBar" Grid.Row="0" Title="JoyConESP Companion" CloseWindowByDoubleClickOnIcon="False">
+        <ui:TitleBar x:Name="AppTitleBar" Grid.Row="0" Title="ESPCon" CloseWindowByDoubleClickOnIcon="False">
             <ui:TitleBar.Icon>
                 <ui:ImageIcon Source="pack://application:,,,/JoyConEsp.Companion.App;component/Assets/app-128.png" />
             </ui:TitleBar.Icon>

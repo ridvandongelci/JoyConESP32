@@ -19,7 +19,7 @@ namespace JoyConEsp.Companion.App.ViewModels;
 /// </summary>
 public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel, IBindingHost, IGamepadLayoutHost
 {
-    private const string ProfileFilter = "JoyConESP profile (*.json)|*.json";
+    private const string ProfileFilter = "ESPCon profile (*.json)|*.json";
 
     private readonly ProfileManager _profiles;
     private readonly IProfileStore _store;

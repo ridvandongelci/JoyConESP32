@@ -30,10 +30,10 @@ public static class SimulatedDevice
 /// <summary>Which firmware the simulator pretends to run.</summary>
 public enum SimulatedFirmware
 {
-    /// <summary>Current JoyConESP firmware with the companion protocol.</summary>
+    /// <summary>Current ESPCon firmware with the companion protocol.</summary>
     Current,
 
-    /// <summary>JoyConESP from before the protocol: text console only.</summary>
+    /// <summary>ESPCon from before the protocol: text console only.</summary>
     Legacy,
 
     /// <summary>Something that never answers (blank chip, other firmware with no output).</summary>

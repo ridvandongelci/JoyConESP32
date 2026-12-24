@@ -8,7 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>JoyConEsp.Companion.App</RootNamespace>
     <AssemblyName>JoyConEsp.Companion.App</AssemblyName>
-    <AssemblyTitle>JoyConESP Companion</AssemblyTitle>
+    <AssemblyTitle>ESPCon</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>JoyConEsp.Companion.App.Program</StartupObject>

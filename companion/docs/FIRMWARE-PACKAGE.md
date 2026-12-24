@@ -103,7 +103,7 @@ The app fetches the feed from a configurable URL (`AppSettings.FirmwareFeedUrl`)
   - Use HTTPS only; `http://` URLs are refused.
   - Download to a temporary file, then check its size and SHA-256 against the feed entry.
   - Then run the full package checks above.
-  - Only then move it to `%LocalAppData%\JoyConESP\firmware\`.
+  - Only then move it to `%LocalAppData%\ESPCon\firmware\`.
 - **Downgrades:** the app never installs an older version than the board has, unless the user explicitly picks "reinstall / older version".
 - **Offline:** every app build bundles the firmware it was built with, as `firmware/joyconesp-<version>.jcfw` next to the executable. Setup and recovery work without internet.
 

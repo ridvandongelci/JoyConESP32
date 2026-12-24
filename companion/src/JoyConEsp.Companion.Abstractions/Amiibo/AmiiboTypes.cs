@@ -57,7 +57,7 @@ public sealed record AmiiboImportResult
     public string? Error { get; init; }
 }
 
-/// <summary>The app's amiibo collection (%AppData%\JoyConESP\amiibo). Thread-safe.</summary>
+/// <summary>The app's amiibo collection (%AppData%\ESPCon\amiibo). Thread-safe.</summary>
 public interface IAmiiboLibrary
 {
     IReadOnlyList<AmiiboEntry> Entries { get; }

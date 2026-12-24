@@ -40,11 +40,57 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(Path.Combine(AppContext.BaseDirectory, "firmware"), paths.BundledFirmwareDirectory);
     }
 
+    // These use a temporary base folder: the default AppPaths() would rename the real %AppData%\JoyConESP.
+
     [Fact]
-    public void Default_app_paths_point_at_appdata()
+    public void App_folder_is_espcon_on_a_fresh_install()
     {
-        var paths = new AppPaths();
-        Assert.EndsWith(Path.Combine("JoyConESP", "settings.json"), paths.SettingsFile, StringComparison.OrdinalIgnoreCase);
+        string baseDir = Path.Combine(_dir, "fresh");
+        Assert.Equal(Path.Combine(baseDir, "ESPCon"), AppPaths.ResolveAppFolder(baseDir));
+        Assert.False(Directory.Exists(Path.Combine(baseDir, "JoyConESP")));
+    }
+
+    [Fact]
+    public void Old_joyconesp_folder_is_moved_to_espcon()
+    {
+        string baseDir = Path.Combine(_dir, "upgrade");
+        Directory.CreateDirectory(Path.Combine(baseDir, "JoyConESP", "profiles"));
+        File.WriteAllText(Path.Combine(baseDir, "JoyConESP", "settings.json"), "{}");
+        File.WriteAllText(Path.Combine(baseDir, "JoyConESP", "profiles", "mine.json"), "{}");
+
+        string folder = AppPaths.ResolveAppFolder(baseDir);
+
+        Assert.Equal(Path.Combine(baseDir, "ESPCon"), folder);
+        Assert.True(File.Exists(Path.Combine(folder, "settings.json")));
+        Assert.True(File.Exists(Path.Combine(folder, "profiles", "mine.json")));
+        Assert.False(Directory.Exists(Path.Combine(baseDir, "JoyConESP")));
+        Assert.Contains(AppPaths.MigrationNotes, n => n.Contains(folder, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(folder, AppPaths.ResolveAppFolder(baseDir));
+    }
+
+    [Fact]
+    public void Existing_espcon_folder_wins_and_the_old_one_is_left_alone()
+    {
+        string baseDir = Path.Combine(_dir, "both");
+        Directory.CreateDirectory(Path.Combine(baseDir, "JoyConESP"));
+        Directory.CreateDirectory(Path.Combine(baseDir, "ESPCon"));
+
+        Assert.Equal(Path.Combine(baseDir, "ESPCon"), AppPaths.ResolveAppFolder(baseDir));
+        Assert.True(Directory.Exists(Path.Combine(baseDir, "JoyConESP")));
+    }
+
+    [Fact]
+    public void Old_folder_is_used_when_it_cannot_be_moved()
+    {
+        string baseDir = Path.Combine(_dir, "locked");
+        string legacy = Path.Combine(baseDir, "JoyConESP");
+        Directory.CreateDirectory(legacy);
+        using (new FileStream(Path.Combine(legacy, "app.log"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Equal(legacy, AppPaths.ResolveAppFolder(baseDir));
+        }
+
+        Assert.False(Directory.Exists(Path.Combine(baseDir, "ESPCon")));
     }
 
     [Fact]

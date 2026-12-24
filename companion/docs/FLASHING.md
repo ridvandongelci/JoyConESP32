@@ -74,7 +74,7 @@ re-sends the current DTR state (as esptool does).
 The app shows: *"Couldn't put the board into flashing mode…"* This happens when the board has no
 auto-reset circuit, the circuit is too slow, or another program holds the port. Fix:
 
-1. Close other programs that use the port (Arduino IDE serial monitor, PuTTY, another JoyConESP window).
+1. Close other programs that use the port (Arduino IDE serial monitor, PuTTY, another ESPCon window).
 2. **Hold down BOOT** (sometimes labelled IO0 or FLASH).
 3. While holding it, press and release **EN** (or RST/RESET), or unplug and replug the board.
 4. Keep holding BOOT and click **Retry**. You can let go once writing starts.

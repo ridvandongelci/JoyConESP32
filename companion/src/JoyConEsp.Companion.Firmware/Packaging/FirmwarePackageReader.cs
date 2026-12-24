@@ -78,7 +78,7 @@ public sealed class FirmwarePackageReader
         var full = Path.GetFullPath(path);
         if (string.Equals(Path.GetExtension(full), ".bin", StringComparison.OrdinalIgnoreCase))
         {
-            throw Reject(FirmwareRejectReason.Malformed, "Raw .bin files can't be installed. Choose a signed JoyConESP firmware package (.jcfw).");
+            throw Reject(FirmwareRejectReason.Malformed, "Raw .bin files can't be installed. Choose a signed ESPCon firmware package (.jcfw).");
         }
 
         FileInfo info;
@@ -97,7 +97,7 @@ public sealed class FirmwarePackageReader
 
         if (info.Length > MaxPackageFileSize)
         {
-            throw Reject(FirmwareRejectReason.TooLarge, "The firmware file is too large to be a JoyConESP firmware package.");
+            throw Reject(FirmwareRejectReason.TooLarge, "The firmware file is too large to be an ESPCon firmware package.");
         }
 
         try
@@ -122,7 +122,7 @@ public sealed class FirmwarePackageReader
         }
         catch (InvalidDataException ex)
         {
-            throw Reject(FirmwareRejectReason.Malformed, "This file isn't a JoyConESP firmware package (or it's damaged).", ex);
+            throw Reject(FirmwareRejectReason.Malformed, "This file isn't an ESPCon firmware package (or it's damaged).", ex);
         }
 
         using (zip)
@@ -152,7 +152,7 @@ public sealed class FirmwarePackageReader
             total += e.Length;
             if (e.Length < 0 || total > MaxUncompressedSize)
             {
-                throw Reject(FirmwareRejectReason.TooLarge, "The package is larger than any JoyConESP firmware can be (over 16 MiB uncompressed).");
+                throw Reject(FirmwareRejectReason.TooLarge, "The package is larger than any ESPCon firmware can be (over 16 MiB uncompressed).");
             }
         }
 
@@ -160,7 +160,7 @@ public sealed class FirmwarePackageReader
         {
             if (!entries.ContainsKey(required))
             {
-                throw Reject(FirmwareRejectReason.Malformed, $"The package is missing '{required}', so it isn't a valid JoyConESP firmware package.");
+                throw Reject(FirmwareRejectReason.Malformed, $"The package is missing '{required}', so it isn't a valid ESPCon firmware package.");
             }
         }
 
@@ -178,7 +178,7 @@ public sealed class FirmwarePackageReader
         {
             if (!allowUntrusted)
             {
-                throw Reject(FirmwareRejectReason.UntrustedKey, $"This firmware is signed with an unknown key ({keyId}), so it isn't official JoyConESP firmware and can't be installed. (Developers can allow it in Settings → Advanced → Developer mode.)");
+                throw Reject(FirmwareRejectReason.UntrustedKey, $"This firmware is signed with an unknown key ({keyId}), so it isn't official ESPCon firmware and can't be installed. (Developers can allow it in Settings → Advanced → Developer mode.)");
             }
 
             _logger.LogWarning("Developer mode: accepting firmware signed by untrusted key {KeyId} ({Path})", keyId, sourcePath);
@@ -206,12 +206,12 @@ public sealed class FirmwarePackageReader
 
         if (!string.Equals(m.Product, FirmwareManifest.ProductId, StringComparison.Ordinal))
         {
-            throw Reject(FirmwareRejectReason.Malformed, "This package isn't JoyConESP firmware.");
+            throw Reject(FirmwareRejectReason.Malformed, "This package isn't ESPCon firmware.");
         }
 
         if (!string.Equals(m.Chip, FirmwareManifest.SupportedChip, StringComparison.Ordinal))
         {
-            throw Reject(FirmwareRejectReason.WrongChip, $"This firmware is for '{m.Chip}', but JoyConESP boards use the original ESP32.");
+            throw Reject(FirmwareRejectReason.WrongChip, $"This firmware is for '{m.Chip}', but ESPCon boards use the original ESP32.");
         }
 
         if (!SemVersion.TryParse(m.Version, out var version))
@@ -242,7 +242,7 @@ public sealed class FirmwarePackageReader
         // 4. App version.
         if (_appVersion() is { } app && minApp > app)
         {
-            throw Reject(FirmwareRejectReason.AppTooOld, $"This firmware ({version}) needs JoyConESP Companion {minApp} or newer, and you have {app}. Update the app first, then install the firmware.");
+            throw Reject(FirmwareRejectReason.AppTooOld, $"This firmware ({version}) needs ESPCon {minApp} or newer, and you have {app}. Update the app first, then install the firmware.");
         }
 
         // 5. Images.

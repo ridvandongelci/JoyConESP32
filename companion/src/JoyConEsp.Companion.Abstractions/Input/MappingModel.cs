@@ -3,7 +3,7 @@ using JoyConEsp.Companion.Switch;
 
 namespace JoyConEsp.Companion.Input;
 
-// Profiles are saved as JSON (%AppData%\JoyConESP\profiles) and can be shared as
+// Profiles are saved as JSON (%AppData%\ESPCon\profiles) and can be shared as
 // files. Enums serialize as strings so files stay readable and survive reordering.
 
 [JsonConverter(typeof(JsonStringEnumConverter<InputSourceKind>))]

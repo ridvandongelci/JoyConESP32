@@ -282,7 +282,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
         {
             DongleState.Connected when UpdateAvailable => $"Version {_updates.InstalledVersion} is installed. Version {UpdateVersion} is available.",
             DongleState.Connected => $"Version {_updates.InstalledVersion} is installed and up to date.",
-            DongleState.NeedsFirmware => "This board doesn't have JoyConESP firmware yet, or it's too old for this app.",
+            DongleState.NeedsFirmware => "This board doesn't have ESPCon firmware yet, or it's too old for this app.",
             DongleState.Busy => "Installing…",
             DongleState.Error => "The board isn't responding. Reinstalling the firmware often fixes it.",
             DongleState.Connecting => "Connecting…",
@@ -390,7 +390,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
     private async Task InstallFromFileAsync()
     {
         if (_dongle.Device is not { } device) return;
-        var files = _dialogs.PickFiles("Choose a firmware package", "JoyConESP firmware (*.jcfw)|*.jcfw", multiple: false);
+        var files = _dialogs.PickFiles("Choose a firmware package", "ESPCon firmware (*.jcfw)|*.jcfw", multiple: false);
         if (files.Length == 0) return;
 
         FirmwarePackage package;
@@ -780,7 +780,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
     [RelayCommand]
     private async Task SaveLogAsync()
     {
-        var path = _dialogs.PickSaveFile("Save board log", "Text files (*.txt)|*.txt", $"joyconesp-board-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
+        var path = _dialogs.PickSaveFile("Save board log", "Text files (*.txt)|*.txt", $"espcon-board-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
         if (path is null) return;
         try
         {

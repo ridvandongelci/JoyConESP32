@@ -383,7 +383,7 @@ public sealed class FirmwareFeedClient
             MaxAutomaticRedirections = 10,
         };
         var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(string.Create(CultureInfo.InvariantCulture, $"JoyConESP-Companion/{AppVersionInfo.Current.WithoutBuild()}"));
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(string.Create(CultureInfo.InvariantCulture, $"ESPCon/{AppVersionInfo.Current.WithoutBuild()}"));
         return client;
     }
 

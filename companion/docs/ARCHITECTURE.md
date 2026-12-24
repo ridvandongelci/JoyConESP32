@@ -1,6 +1,6 @@
 # Architecture
 
-The JoyConESP Companion is a Windows app that sets up and drives a JoyConESP dongle: an original ESP32 that
+The ESPCon is a Windows app that sets up and drives a ESPCon board: an original ESP32 that
 appears to a Nintendo Switch as a Pro Controller or Joy-Con. The app talks to the dongle over the board's
 USB serial port. The dongle talks to the Switch over Bluetooth Classic.
 
@@ -39,8 +39,8 @@ and `AddCompanionInput()`. All three use `TryAdd`, so the app can override any s
 numbers, classifies the USB bridge (CH9102/CH340/CP210x/FTDI/native), and flags missing drivers.
 `DeviceProber` then classifies a port:
 
-- it sends `HELLO`: a JoyConESP board answers with `HELLO_RESP`;
-- it listens for the old text console: legacy JoyConESP firmware;
+- it sends `HELLO`: a ESPCon board answers with `HELLO_RESP`;
+- it listens for the old text console: legacy ESPCon firmware;
 - it tries the ROM bootloader: a blank or foreign ESP32, or a chip without Bluetooth Classic.
 
 Onboarding uses the result to choose between "connect", "install firmware" and "this board can't work".
@@ -76,8 +76,8 @@ the app saves the new image and keeps the last 5 versions as backups.
 
 | What | Where |
 |---|---|
-| Settings (`settings.json`), profiles, amiibo library | `%APPDATA%\JoyConESP\` |
-| Logs (Serilog, rolling), firmware download cache | `%LOCALAPPDATA%\JoyConESP\` |
+| Settings (`settings.json`), profiles, amiibo library | `%APPDATA%\ESPCon\` |
+| Logs (Serilog, rolling), firmware download cache | `%LOCALAPPDATA%\ESPCon\` |
 | Installed app | Velopack's per-user install folder under `%LOCALAPPDATA%` (no admin rights needed) |
 
 Every file is written atomically: to a temporary file with write-through, then moved into place. If the

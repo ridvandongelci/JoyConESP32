@@ -195,7 +195,7 @@ public partial class MainWindow : FluentWindow
             {
                 _shownTrayHint = true;
                 _services.GetRequiredService<TrayService>().ShowBalloon(
-                    "Still running", "JoyConESP Companion keeps running in the notification area. Right-click the icon to exit.",
+                    "Still running", "ESPCon keeps running in the notification area. Right-click the icon to exit.",
                     NotifyKind.Info, null);
             }
             return;

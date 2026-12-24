@@ -272,8 +272,8 @@ public sealed class EspRomFlasher : IFirmwareFlasher
     }
 
     private static string WrongChipMessage(ChipInfo chip) => chip.Family == ChipFamily.Unknown
-        ? $"The board didn't identify as an ESP32 ({chip.Description}). JoyConESP needs an original ESP32 with Bluetooth Classic, such as an ESP32-WROOM-32 or ESP32-DevKitC."
-        : $"This board has an {chip.Description}, which has no Bluetooth Classic. The Switch needs Bluetooth Classic, so JoyConESP only runs on the original ESP32 (for example ESP32-WROOM-32 or ESP32-DevKitC).";
+        ? $"The board didn't identify as an ESP32 ({chip.Description}). ESPCon needs an original ESP32 with Bluetooth Classic, such as an ESP32-WROOM-32 or ESP32-DevKitC."
+        : $"This board has an {chip.Description}, which has no Bluetooth Classic. The Switch needs Bluetooth Classic, so ESPCon only runs on the original ESP32 (for example ESP32-WROOM-32 or ESP32-DevKitC).";
 
     private async Task ConnectAsync(EspRomLoader loader, CancellationToken ct, FlashProgressReporter? reporter = null)
     {

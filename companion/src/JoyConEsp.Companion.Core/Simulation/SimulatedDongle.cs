@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace JoyConEsp.Companion.Core.Simulation;
 
 /// <summary>
-/// An in-process fake of the JoyConESP firmware that speaks the device side of
+/// An in-process fake of the ESPCon firmware that speaks the device side of
 /// docs/PROTOCOL.md over an in-memory port. It keeps its state (type, amiibo, colors,
 /// pairing) across connections like a real board, reboots on SET_TYPE/REBOOT/FACTORY_RESET,
 /// cycles Bluetooth states, sends STATUS/LOG, rumbles while the host holds ZR, and can

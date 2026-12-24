@@ -23,7 +23,7 @@ public static class SignToolCli
     public const int ExitFailed = 2;
 
     private const string Help = """
-        JoyConESP SignTool - signs firmware packages and the update feed (docs/RELEASING.md).
+        ESPCon SignTool - signs firmware packages and the update feed (docs/RELEASING.md).
 
         Usage:
           SignTool keygen --out <dir> [--name dev] [--public-out <file|dir>] [--force]
@@ -173,7 +173,7 @@ public static class SignToolCli
         var chip = a.Get("chip") ?? FirmwareManifest.SupportedChip;
         if (chip != FirmwareManifest.SupportedChip)
         {
-            throw new UsageException($"--chip {chip} isn't supported; JoyConESP firmware packages are for '{FirmwareManifest.SupportedChip}' only.");
+            throw new UsageException($"--chip {chip} isn't supported; ESPCon firmware packages are for '{FirmwareManifest.SupportedChip}' only.");
         }
 
         if (!string.IsNullOrEmpty(build.Chip) && build.Chip != chip)

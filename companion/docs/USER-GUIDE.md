@@ -1,4 +1,4 @@
-# JoyConESP Companion: user guide
+# ESPCon: user guide
 
 Play your Nintendo Switch with a PC keyboard, mouse or gamepad. A small ESP32 board plugs into your PC's USB port
 and connects to the Switch over Bluetooth. The Switch sees it as a Pro Controller or a Joy-Con. The companion app
@@ -14,7 +14,7 @@ sets up the board, keeps its firmware current, sends it your input, and loads yo
 
 ## Install
 
-Download `JoyConESP.Companion-win-Setup.exe` from the project's GitHub releases and run it. The app installs for
+Download `ESPCon-Setup.exe` from the project's GitHub releases and run it. The app installs for
 your user account and starts. If Windows shows "Windows protected your PC", click **More info → Run anyway**. This
 appears for installers that aren't code-signed yet.
 
@@ -26,7 +26,7 @@ Dashboard.
 1. **Connect your board.** Plug it in. It appears in the list, usually as "USB-SERIAL CH9102", "CP210x" or
    "CH340". If it shows **Driver problem**, click the link to install the USB driver, then replug the board.
 2. **Check.** The app talks to the board and finds out what's on it:
-   - *JoyConESP firmware*: if it's up to date, setup skips ahead;
+   - *ESPCon firmware*: if it's up to date, setup skips ahead;
    - *a blank or other ESP32*: you install the firmware next;
    - *an ESP32 without Bluetooth Classic*: this board can't work; use another one.
 3. **Install firmware.** This takes about a minute. The firmware ships with the app, so no internet is needed,
@@ -166,6 +166,6 @@ for the most useful logs.
 
 ## Your data
 
-Settings, profiles and amiibo are stored in `%APPDATA%\JoyConESP`. Logs and downloads are in
-`%LOCALAPPDATA%\JoyConESP`. Uninstalling the app (Windows Settings → Apps) keeps your data. Delete those
-folders to remove it as well.
+Settings, profiles and amiibo are stored in `%APPDATA%\ESPCon`. Logs and downloads are in
+`%LOCALAPPDATA%\ESPCon`. Uninstalling the app (Windows Settings → Apps) keeps your data. Delete those
+folders to remove it as well. Versions up to 1.0.17, called JoyConESP Companion, used `JoyConESP` folders; the app moves them to `ESPCon` the first time it starts.

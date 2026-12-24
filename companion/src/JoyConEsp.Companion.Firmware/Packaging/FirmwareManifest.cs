@@ -10,10 +10,10 @@ public sealed class FirmwareManifest
     /// <summary>The only package format this app understands.</summary>
     public const int CurrentFormat = 1;
 
-    /// <summary>Product id every JoyConESP package carries.</summary>
+    /// <summary>Product id every ESPCon package carries.</summary>
     public const string ProductId = "joyconesp";
 
-    /// <summary>The chip JoyConESP firmware runs on.</summary>
+    /// <summary>The chip ESPCon firmware runs on.</summary>
     public const string SupportedChip = "esp32";
 
     /// <summary>Package format, 1.</summary>

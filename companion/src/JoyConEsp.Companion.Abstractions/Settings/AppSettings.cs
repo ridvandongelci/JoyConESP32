@@ -22,7 +22,7 @@ public sealed class WindowPlacement
     public bool Maximized { get; set; }
 }
 
-/// <summary>Everything the app remembers (%AppData%\JoyConESP\settings.json).</summary>
+/// <summary>Everything the app remembers (%AppData%\ESPCon\settings.json).</summary>
 public sealed class AppSettings
 {
     public int SchemaVersion { get; set; } = 1;
@@ -109,14 +109,14 @@ public interface ISettingsStore
 /// <summary>Where the app keeps its files. Implemented in Core (AppPaths).</summary>
 public interface IAppPaths
 {
-    /// <summary>%AppData%\JoyConESP: settings, profiles, amiibo (roams with the user).</summary>
+    /// <summary>%AppData%\ESPCon: settings, profiles, amiibo (roams with the user).</summary>
     string DataDirectory { get; }
 
     string ProfilesDirectory { get; }
     string AmiiboDirectory { get; }
     string SettingsFile { get; }
 
-    /// <summary>%LocalAppData%\JoyConESP: logs, downloaded firmware, caches.</summary>
+    /// <summary>%LocalAppData%\ESPCon: logs, downloaded firmware, caches.</summary>
     string LocalDirectory { get; }
 
     string LogDirectory { get; }

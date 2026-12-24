@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace JoyConEsp.Companion.Core.Discovery;
 
 /// <summary>
-/// Identifies what is on a serial port: JoyConESP firmware (HELLO), legacy JoyConESP
+/// Identifies what is on a serial port: ESPCon firmware (HELLO), legacy ESPCon
 /// (text console), or, through the ROM bootloader, the chip type. Stateless and thread-safe;
 /// each probe opens and closes the port itself.
 /// </summary>
@@ -102,8 +102,8 @@ public sealed class DeviceProber
         }
 
         string message = sawText
-            ? "This board runs other firmware. Install the JoyConESP firmware to use it."
-            : $"Nothing answered on {device.PortName}. If this is your ESP32, install the JoyConESP firmware.";
+            ? "This board runs other firmware. Install the ESPCon firmware to use it."
+            : $"Nothing answered on {device.PortName}. If this is your ESP32, install the ESPCon firmware.";
         return Result(device, ProbeOutcome.NoResponse, message);
     }
 
@@ -146,7 +146,7 @@ public sealed class DeviceProber
                 Outcome = ProbeOutcome.JoyConEsp,
                 Device = device,
                 Info = info,
-                Message = $"JoyConESP {info.FirmwareVersion} found on {device.PortName}.",
+                Message = $"ESPCon {info.FirmwareVersion} found on {device.PortName}.",
             };
         }
 
@@ -158,12 +158,12 @@ public sealed class DeviceProber
                 Outcome = ProbeOutcome.LegacyJoyConEsp,
                 Device = device,
                 Info = info,
-                Message = $"This board has an older JoyConESP firmware{fw}. Install the update to use it with the app.",
+                Message = $"This board has an older ESPCon firmware{fw}. Install the update to use it with the app.",
                 Error = new DeviceError(DeviceErrorKind.ProtocolMismatch, "The firmware is out of date."),
             };
         }
 
-        string newer = $"This board has a newer JoyConESP firmware{fw} than this app understands. Update the app.";
+        string newer = $"This board has a newer ESPCon firmware{fw} than this app understands. Update the app.";
         return new DeviceProbeResult
         {
             Outcome = ProbeOutcome.JoyConEsp,
@@ -186,7 +186,7 @@ public sealed class DeviceProber
                     Outcome = ProbeOutcome.CompatibleEsp32,
                     Device = device,
                     Chip = chip,
-                    Message = $"Compatible ESP32 found ({chip.Description}). Install the JoyConESP firmware to use it.",
+                    Message = $"Compatible ESP32 found ({chip.Description}). Install the ESPCon firmware to use it.",
                 };
             }
 
@@ -236,7 +236,7 @@ public sealed class DeviceProber
     private static DeviceProbeResult Legacy(SerialDeviceCandidate device) => Result(
         device,
         ProbeOutcome.LegacyJoyConEsp,
-        "This board has an old JoyConESP firmware. Install the update to use it with the app.");
+        "This board has an old ESPCon firmware. Install the update to use it with the app.");
 
     private static DeviceProbeResult PortError(SerialDeviceCandidate device, DeviceException ex) =>
         Result(device, ProbeOutcome.PortError, ex.Message, ex.ToError());

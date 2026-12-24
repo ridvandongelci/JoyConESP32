@@ -125,7 +125,7 @@ public sealed class TrayService : IDisposable
     private void BuildMenu(Forms.ContextMenuStrip menu)
     {
         menu.Items.Clear();
-        var open = new Forms.ToolStripMenuItem("Open JoyConESP Companion", null, (_, _) => _shell.ShowMainWindow());
+        var open = new Forms.ToolStripMenuItem("Open ESPCon", null, (_, _) => _shell.ShowMainWindow());
         open.Font = new Drawing.Font(open.Font, Drawing.FontStyle.Bold);
         menu.Items.Add(open);
         menu.Items.Add(new Forms.ToolStripSeparator());

@@ -12,7 +12,10 @@ namespace JoyConEsp.Companion.App.Services;
 public sealed class StartupRegistration
 {
     public const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string ValueName = "JoyConESP Companion";
+    public const string ValueName = "ESPCon";
+
+    /// <summary>The entry's name before the app was called ESPCon; replaced by <see cref="ValueName"/>.</summary>
+    public const string LegacyValueName = "JoyConESP Companion";
 
     private readonly ILogger<StartupRegistration> _log;
 
@@ -51,7 +54,7 @@ public sealed class StartupRegistration
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, false);
-                return key?.GetValue(ValueName) is string;
+                return key?.GetValue(ValueName) is string || key?.GetValue(LegacyValueName) is string;
             }
             catch (Exception ex)
             {
@@ -69,6 +72,7 @@ public sealed class StartupRegistration
             using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath, true);
             if (enabled) key.SetValue(ValueName, CommandLine, RegistryValueKind.String);
             else key.DeleteValue(ValueName, throwOnMissingValue: false);
+            key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
             _log.LogInformation("Start with Windows: {Enabled}", enabled);
             return true;
         }
@@ -86,8 +90,9 @@ public sealed class StartupRegistration
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, false);
             var current = key?.GetValue(ValueName) as string;
-            if (wanted && !string.Equals(current, CommandLine, StringComparison.OrdinalIgnoreCase)) SetEnabled(true);
-            else if (!wanted && current is not null) SetEnabled(false);
+            bool legacy = key?.GetValue(LegacyValueName) is string;
+            if (wanted && (legacy || !string.Equals(current, CommandLine, StringComparison.OrdinalIgnoreCase))) SetEnabled(true);
+            else if (!wanted && (current is not null || legacy)) SetEnabled(false);
         }
         catch (Exception ex)
         {
@@ -102,6 +107,7 @@ public sealed class StartupRegistration
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, true);
             key?.DeleteValue(ValueName, throwOnMissingValue: false);
+            key?.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         }
         catch (Exception)
         {

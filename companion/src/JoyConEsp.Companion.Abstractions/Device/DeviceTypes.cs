@@ -46,10 +46,10 @@ public enum UsbBridgeKind
 /// <summary>What answered on a port.</summary>
 public enum ProbeOutcome
 {
-    /// <summary>JoyConESP firmware with the companion protocol. <see cref="DeviceProbeResult.Info"/> is set.</summary>
+    /// <summary>ESPCon firmware with the companion protocol. <see cref="DeviceProbeResult.Info"/> is set.</summary>
     JoyConEsp,
 
-    /// <summary>JoyConESP firmware from before the companion protocol (text console only). Needs an update.</summary>
+    /// <summary>ESPCon firmware from before the companion protocol (text console only). Needs an update.</summary>
     LegacyJoyConEsp,
 
     /// <summary>A compatible ESP32 (ROM bootloader answered) with other or no firmware.</summary>

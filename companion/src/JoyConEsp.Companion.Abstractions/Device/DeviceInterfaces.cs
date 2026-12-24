@@ -49,7 +49,7 @@ public interface IDeviceDiscovery : IDisposable
     void StartWatching();
 
     /// <summary>
-    /// Identifies what is on the port: JoyConESP firmware (HELLO), legacy firmware
+    /// Identifies what is on the port: ESPCon firmware (HELLO), legacy firmware
     /// (console banner), or, if <paramref name="allowBootloader"/>, a chip that the
     /// ROM bootloader identifies. The bootloader check resets the board.
     /// </summary>
@@ -122,7 +122,7 @@ public enum DongleState
     Connecting,
     Connected,
 
-    /// <summary>The device is present but has no (or outdated) JoyConESP firmware.</summary>
+    /// <summary>The device is present but has no (or outdated) ESPCon firmware.</summary>
     NeedsFirmware,
 
     /// <summary>The port is lent out for flashing (see <see cref="IDongleManager.RunWithPortAsync{T}"/>).</summary>

@@ -94,7 +94,7 @@
                         <Image Source="pack://application:,,,/JoyConEsp.Companion.App;component/Assets/app-128.png" Width="72" Height="72" HorizontalAlignment="Left" Margin="0,0,0,20" />
                         <TextBlock Text="Play on your Switch with your PC's keyboard, mouse or gamepad" Style="{StaticResource HeroTitle}" Margin="0,0,0,12" />
                         <TextBlock Style="{StaticResource PageSubtitle}" FontSize="15"
-                                   Text="JoyConESP turns a small ESP32 board into a wireless Switch controller. This app sets up the board, keeps its firmware up to date, and sends your input to it over USB. It also emulates amiibo." />
+                                   Text="ESPCon turns a small ESP32 board into a wireless Switch controller. This app sets up the board, keeps its firmware up to date, and sends your input to it over USB. It also emulates amiibo." />
                         <TextBlock Text="What you need" Style="{StaticResource SectionTitle}" Margin="0,0,0,12" />
                         <WrapPanel>
                             <Border Style="{StaticResource NeedCard}">
@@ -276,7 +276,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="JoyConESP firmware" Style="{StaticResource Label}" />
+                                        <TextBlock Text="ESPCon firmware" Style="{StaticResource Label}" />
                                         <TextBlock Text="{Binding PackageVersion}" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                     </StackPanel>
                                     <ui:Button Grid.Column="1" Content="Check online for newer" Icon="{ui:SymbolIcon ArrowSync24}" VerticalAlignment="Top"

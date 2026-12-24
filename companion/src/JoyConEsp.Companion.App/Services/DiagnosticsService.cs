@@ -38,7 +38,7 @@ public sealed class DiagnosticsService
         _log = log;
     }
 
-    public static string DefaultFileName => $"JoyConESP-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
+    public static string DefaultFileName => $"ESPCon-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
 
     /// <summary>Writes the zip to <paramref name="path"/> (default: the desktop) and returns the path.</summary>
     public async Task<string> CreateAsync(string? path = null, CancellationToken ct = default)

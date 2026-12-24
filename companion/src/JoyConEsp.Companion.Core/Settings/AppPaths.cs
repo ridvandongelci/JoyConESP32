@@ -1,16 +1,23 @@
+using System.Collections.Concurrent;
 using JoyConEsp.Companion.Settings;
 
 namespace JoyConEsp.Companion.Core.Settings;
 
 /// <summary>
 /// Where the app keeps its files. Roaming data (settings, profiles, amiibo) lives in
-/// %AppData%\JoyConESP, machine-local data (logs, firmware downloads) in %LocalAppData%\JoyConESP.
+/// %AppData%\ESPCon, machine-local data (logs, firmware downloads) in %LocalAppData%\ESPCon.
 /// Directories are created the first time a property is read.
 /// </summary>
 public sealed class AppPaths : IAppPaths
 {
     /// <summary>The folder name under %AppData% and %LocalAppData%.</summary>
-    public const string AppFolderName = "JoyConESP";
+    public const string AppFolderName = "ESPCon";
+
+    /// <summary>The folder name used before the app was called ESPCon (up to 1.0.17).</summary>
+    public const string LegacyAppFolderName = "JoyConESP";
+
+    private static readonly ConcurrentDictionary<string, string> s_resolved = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentQueue<string> s_migrationNotes = new();
 
     private readonly Lazy<string> _data;
     private readonly Lazy<string> _local;
@@ -22,14 +29,49 @@ public sealed class AppPaths : IAppPaths
     /// <summary>Uses the standard Windows locations.</summary>
     public AppPaths()
         : this(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), AppFolderName),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), AppFolderName))
+            ResolveAppFolder(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify)),
+            ResolveAppFolder(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify)))
     {
     }
 
+    /// <summary>What <see cref="ResolveAppFolder"/> did (moved or kept the old folder), for the log.</summary>
+    public static IReadOnlyCollection<string> MigrationNotes => s_migrationNotes.ToArray();
+
+    /// <summary>
+    /// The app folder under <paramref name="baseDirectory"/> (%AppData% or %LocalAppData%): <c>ESPCon</c>.
+    /// The first time, an existing <c>JoyConESP</c> folder from older versions is renamed to it, so settings,
+    /// profiles and amiibo carry over. If that rename fails (a file is in use), the old folder is used as it
+    /// is and the rename is tried again next start. The answer is the same for the whole process.
+    /// </summary>
+    public static string ResolveAppFolder(string baseDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
+        return s_resolved.GetOrAdd(Path.GetFullPath(baseDirectory), static dir =>
+        {
+            string current = Path.Combine(dir, AppFolderName);
+            string legacy = Path.Combine(dir, LegacyAppFolderName);
+            try
+            {
+                if (Directory.Exists(current) || !Directory.Exists(legacy))
+                {
+                    return current;
+                }
+
+                Directory.Move(legacy, current);
+                s_migrationNotes.Enqueue($"Moved app data from {legacy} to {current}");
+                return current;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                s_migrationNotes.Enqueue($"Couldn't move {legacy} to {current} ({ex.Message}); using {legacy} for now");
+                return legacy;
+            }
+        });
+    }
+
     /// <summary>Uses explicit roots (tests, portable installs).</summary>
-    /// <param name="dataDirectory">Replaces %AppData%\JoyConESP.</param>
-    /// <param name="localDirectory">Replaces %LocalAppData%\JoyConESP.</param>
+    /// <param name="dataDirectory">Replaces %AppData%\ESPCon.</param>
+    /// <param name="localDirectory">Replaces %LocalAppData%\ESPCon.</param>
     /// <param name="bundledFirmwareDirectory">Replaces the folder next to the executable; null for the default.</param>
     public AppPaths(string dataDirectory, string localDirectory, string? bundledFirmwareDirectory = null)
     {

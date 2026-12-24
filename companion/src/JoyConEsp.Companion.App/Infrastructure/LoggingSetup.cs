@@ -5,7 +5,7 @@ using Serilog.Events;
 namespace JoyConEsp.Companion.App.Infrastructure;
 
 /// <summary>
-/// Serilog to %LocalAppData%\JoyConESP\logs\app-YYYYMMDD.log, rolling daily,
+/// Serilog to %LocalAppData%\ESPCon\logs\app-YYYYMMDD.log, rolling daily,
 /// 7 files kept, 10 MB per file. The level can change at runtime (verbose logging setting).
 /// </summary>
 public static class LoggingSetup

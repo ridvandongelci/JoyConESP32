@@ -479,13 +479,13 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
                 {
                     CheckKind = CheckKind.UpdateOffered;
                     CheckTitle = "A firmware update is available";
-                    CheckMessage = $"Your board has JoyConESP firmware {installed}. Version {best.Version} is recommended: it has the latest fixes and features.";
+                    CheckMessage = $"Your board has ESPCon firmware {installed}. Version {best.Version} is recommended: it has the latest fixes and features.";
                 }
                 else
                 {
                     CheckKind = CheckKind.Ready;
                     CheckTitle = "Your board is ready";
-                    CheckMessage = $"It already has the latest JoyConESP firmware ({installed}). No installation needed.";
+                    CheckMessage = $"It already has the latest ESPCon firmware ({installed}). No installation needed.";
                 }
                 if (!connected) CheckDetail = "The app will connect to the board in a moment.";
                 break;
@@ -493,12 +493,12 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             case ProbeOutcome.LegacyJoyConEsp:
                 CheckKind = CheckKind.InstallRequired;
                 CheckTitle = "This board needs a firmware update";
-                CheckMessage = "It runs an older JoyConESP firmware from before the companion app existed. Update it to continue — your pairing with the Switch may need to be done again.";
+                CheckMessage = "It runs an older ESPCon firmware from before the companion app existed. Update it to continue — your pairing with the Switch may need to be done again.";
                 break;
             case ProbeOutcome.CompatibleEsp32:
                 CheckKind = CheckKind.InstallRequired;
                 CheckTitle = "Ready to install";
-                CheckMessage = $"Found {(r.Chip is null ? "an ESP32" : r.Chip.Description)} with Bluetooth Classic. The JoyConESP firmware will be installed; anything else on the board will be replaced.";
+                CheckMessage = $"Found {(r.Chip is null ? "an ESP32" : r.Chip.Description)} with Bluetooth Classic. The ESPCon firmware will be installed; anything else on the board will be replaced.";
                 break;
             case ProbeOutcome.IncompatibleChip:
                 CheckKind = CheckKind.Blocked;
@@ -554,7 +554,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         ReleaseNotes = string.IsNullOrWhiteSpace(p?.ReleaseNotes) ? "No release notes." : p!.ReleaseNotes.Trim();
         PackageTrusted = p?.IsTrusted ?? true;
         SignatureText = p is null ? "" : p.IsTrusted
-            ? "Signed by the JoyConESP project — verified"
+            ? "Signed by the ESPCon project — verified"
             : $"Developer build — signed by an unknown key ({p.KeyId}). Only install it if you built it yourself.";
     }
 

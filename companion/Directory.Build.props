@@ -11,9 +11,9 @@
 
     <!-- One version for the whole app; release builds override it with -p:Version=x.y.z -->
     <Version>1.0.17</Version>
-    <Company>JoyConESP</Company>
-    <Product>JoyConESP Companion</Product>
-    <Copyright>Copyright © JoyConESP contributors</Copyright>
+    <Company>ESPCon</Company>
+    <Product>ESPCon</Product>
+    <Copyright>Copyright © ESPCon contributors</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 </Project>

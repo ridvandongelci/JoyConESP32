@@ -26,9 +26,9 @@ public static class HelpText
 
     public static string ForReject(FirmwareRejectReason reason) => reason switch
     {
-        FirmwareRejectReason.UntrustedKey => "This firmware isn't signed by the JoyConESP project, so it was refused to keep your board safe. Only install firmware from the official releases.",
+        FirmwareRejectReason.UntrustedKey => "This firmware isn't signed by the ESPCon project, so it was refused to keep your board safe. Only install firmware from the official releases.",
         FirmwareRejectReason.BadSignature or FirmwareRejectReason.HashMismatch => "This firmware file has been changed or is damaged, so it was refused. Download it again from the official releases.",
-        FirmwareRejectReason.Malformed => "This isn't a valid JoyConESP firmware package (.jcfw).",
+        FirmwareRejectReason.Malformed => "This isn't a valid ESPCon firmware package (.jcfw).",
         FirmwareRejectReason.WrongChip => "This firmware is for a different chip.",
         FirmwareRejectReason.AppTooOld => "This firmware needs a newer version of the app. Update the app first (Settings → Updates).",
         FirmwareRejectReason.ProtocolUnsupported => "This firmware uses a protocol this app doesn't understand. Update the app first.",

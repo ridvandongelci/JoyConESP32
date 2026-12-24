@@ -97,7 +97,7 @@ from the previous release, or start fresh.
    https URL (`AppSettings.FirmwareFeedUrl`).
    - The app checks the feed a few seconds after it starts (board connected or not), when a board
      connects, and every 6 hours, as long as "Check for updates automatically" is on. A newer firmware
-     is downloaded into the cache (`%LOCALAPPDATA%\JoyConESP\firmware`) straight away.
+     is downloaded into the cache (`%LOCALAPPDATA%\ESPCon\firmware`) straight away.
    - When the feed can't be reached or fails verification, the app uses the newest firmware it
      downloaded before, or else the one bundled with the app. So the package URLs in the feed must stay
      valid: an app that downloaded nothing yet needs them.
@@ -140,13 +140,15 @@ What it does:
    offered during setup when the PC is offline.
 2. It installs `vpk` locally, pinned to the version of the `Velopack` package that the app references. vpk
    and the library must match.
-3. It runs `vpk pack` with package id `JoyConESP.Companion` on the default channel `win`. The output goes to
-   `artifacts/releases`:
+3. It runs `vpk pack` with package id `JoyConESP.Companion` on the default channel `win`. The package id
+   stays from before the app was called ESPCon: changing it would stop existing installs from updating (it
+   also names the install folder, `%LOCALAPPDATA%\JoyConESP.Companion`). The installer and portable zip are
+   renamed to `ESPCon-…` afterwards. The output goes to `artifacts/releases`:
 
 | File | Purpose |
 |---|---|
-| `JoyConESP.Companion-win-Setup.exe` | Installer: per-user, no admin rights, creates Start menu and desktop shortcuts. |
-| `JoyConESP.Companion-win-Portable.zip` | Portable copy. It doesn't self-update. |
+| `ESPCon-Setup.exe` | Installer: per-user, no admin rights, creates Start menu and desktop shortcuts. |
+| `ESPCon-Portable.zip` | Portable copy. It doesn't self-update. |
 | `JoyConESP.Companion-<ver>-full.nupkg` (+ `-delta.nupkg`) | The update packages. |
 | `releases.win.json`, `RELEASES`, `assets.win.json` | The update index the app reads. |
 

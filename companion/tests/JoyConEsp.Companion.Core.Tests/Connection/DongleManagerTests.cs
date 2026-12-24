@@ -150,7 +150,7 @@ public sealed class DongleManagerTests : IAsyncLifetime
         Build(TestUtil.FastSim(o => o with { Firmware = SimulatedFirmware.Legacy }));
         Assert.False(await _manager.ConnectAsync(SimulatedDevice.Candidate));
         Assert.Equal(DongleState.NeedsFirmware, _manager.State);
-        Assert.Contains("old JoyConESP firmware", _manager.StateMessage, StringComparison.Ordinal);
+        Assert.Contains("old ESPCon firmware", _manager.StateMessage, StringComparison.Ordinal);
         Assert.Equal(SimulatedDevice.PortName, _manager.Device?.PortName);
     }
 

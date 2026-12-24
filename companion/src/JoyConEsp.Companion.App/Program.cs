@@ -36,6 +36,7 @@ public static class Program
         CrashHandler.Install();
         Log.Information("{Product} {Version} starting ({Os}, {Runtime}); args: {Args}",
             AppInfo.ProductName, AppInfo.Version, AppInfo.OsDescription, AppInfo.RuntimeDescription, string.Join(' ', args));
+        foreach (var note in Core.Settings.AppPaths.MigrationNotes) Log.Information("{Note}", note);
 
         try
         {

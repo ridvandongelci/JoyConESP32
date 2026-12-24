@@ -132,6 +132,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VER }}
-          name: JoyConESP ${{ env.VER }}
+          name: ESPCon ${{ env.VER }}
           prerelease: ${{ env.CHANNEL == 'beta' }}
           files: companion/artifacts/releases/*

@@ -1,6 +1,6 @@
-# JoyConESP companion protocol, version 1
+# ESPCon companion protocol, version 1
 
-This is how the Windows companion app talks to the JoyConESP firmware over the board's USB serial port. The firmware side is in `main/companion.c` and the app side is in `JoyConEsp.Companion.Core/Protocol`. Both must follow this document exactly. If you change it, bump `PROTOCOL_VERSION` on both sides.
+This is how the Windows companion app talks to the ESPCon firmware over the board's USB serial port. The firmware side is in `main/companion.c` and the app side is in `JoyConEsp.Companion.Core/Protocol`. Both must follow this document exactly. If you change it, bump `PROTOCOL_VERSION` on both sides.
 
 ## Transport
 

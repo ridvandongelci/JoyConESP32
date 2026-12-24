@@ -31,9 +31,9 @@ public sealed class CoreOptions
     /// <summary>Polling interval that backs up the WMI device-change watcher. Default 3 s.</summary>
     public TimeSpan DevicePollInterval { get; set; } = TimeSpan.FromSeconds(3);
 
-    /// <summary>Overrides %AppData%\JoyConESP (tests, portable mode). Null for the default.</summary>
+    /// <summary>Overrides %AppData%\ESPCon (tests, portable mode). Null for the default.</summary>
     public string? DataDirectory { get; set; }
 
-    /// <summary>Overrides %LocalAppData%\JoyConESP. Null for the default.</summary>
+    /// <summary>Overrides %LocalAppData%\ESPCon. Null for the default.</summary>
     public string? LocalDirectory { get; set; }
 }

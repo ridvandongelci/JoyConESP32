@@ -45,8 +45,8 @@ public static class ServiceCollectionExtensions
             return o.DataDirectory is null && o.LocalDirectory is null
                 ? new AppPaths()
                 : new AppPaths(
-                    o.DataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppPaths.AppFolderName),
-                    o.LocalDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.AppFolderName));
+                    o.DataDirectory ?? AppPaths.ResolveAppFolder(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)),
+                    o.LocalDirectory ?? AppPaths.ResolveAppFolder(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
         });
 
         services.TryAddSingleton(sp => new JsonSettingsStore(sp.GetRequiredService<IAppPaths>(), Logger<JsonSettingsStore>(sp)));

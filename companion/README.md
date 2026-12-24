@@ -1,6 +1,6 @@
-# JoyConESP Companion (Windows)
+# ESPCon (Windows)
 
-A Windows app that turns a JoyConESP dongle into a complete PC-to-Switch controller setup. The dongle is an
+A Windows app that turns a ESPCon board into a complete PC-to-Switch controller setup. The dongle is an
 original ESP32 that the Nintendo Switch sees as a Pro Controller or Joy-Con. The app finds the board over USB,
 installs and updates its signed firmware, pairs it, maps your keyboard, mouse and gamepad to Switch input, and
 manages your amiibo. The app updates itself.
@@ -19,7 +19,7 @@ manages your amiibo. The app updates itself.
   choose controls.
 - USB discovery through WMI. It recognises the CH9102, CH340, CP210x, FTDI and native-USB bridges, flags
   missing drivers with a download link, and notices hot-plugging.
-- Board probing tells apart: JoyConESP firmware (and its version), legacy JoyConESP firmware, a blank or
+- Board probing tells apart: ESPCon firmware (and its version), legacy ESPCon firmware, a blank or
   foreign ESP32, a chip without Bluetooth Classic (S2/S3/C3/C6), and no answer.
 - Automatic connection and reconnection. The board is found by its Bluetooth address even when its COM port
   changes, and the connection survives board reboots.

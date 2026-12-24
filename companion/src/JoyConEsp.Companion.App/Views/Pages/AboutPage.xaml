@@ -23,7 +23,7 @@
         <Border Style="{StaticResource Surface}" Padding="20">
             <StackPanel>
                 <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,12"
-                           Text="Play your Nintendo Switch with a keyboard, mouse or PC gamepad. A JoyConESP board (an ESP32 on USB) shows up on the Switch as a Pro Controller or Joy-Con; this app sets it up, keeps its firmware current, maps your input and loads your amiibo." />
+                           Text="Play your Nintendo Switch with a keyboard, mouse or PC gamepad. An ESPCon board (an ESP32 on USB) shows up on the Switch as a Pro Controller or Joy-Con; this app sets it up, keeps its firmware current, maps your input and loads your amiibo." />
                 <TextBlock Text="{Binding BoardText}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Runtime}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,12" />
                 <WrapPanel>
@@ -44,7 +44,7 @@
                 <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,8"
                            Text="• If your keyboard ever seems stuck, press the capture shortcut (Ctrl+Alt+F12 by default) or Ctrl+Alt+Del: capture always lets go." />
                 <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap"
-                           Text="• Firmware is only installed when it carries a valid signature from the JoyConESP project, and installing can always be retried: the ESP32's bootloader is in ROM and can't be damaged." />
+                           Text="• Firmware is only installed when it carries a valid signature from the ESPCon project, and installing can always be retried: the ESP32's bootloader is in ROM and can't be damaged." />
             </StackPanel>
         </Border>
 

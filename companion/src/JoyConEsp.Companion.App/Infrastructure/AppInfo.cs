@@ -7,7 +7,7 @@ namespace JoyConEsp.Companion.App.Infrastructure;
 /// <summary>Static facts about the running app.</summary>
 public static class AppInfo
 {
-    public const string ProductName = "JoyConESP Companion";
+    public const string ProductName = "ESPCon";
     public const string ProjectUrl = "https://github.com/MissionController/JoyConESP32-Releases";
     public const string IssuesUrl = ProjectUrl + "/issues";
     public const string WchDriverUrl = "https://www.wch-ic.com/downloads/CH343SER_EXE.html";
@@ -24,12 +24,17 @@ public static class AppInfo
     public static string? DataDirectoryOverride { get; } =
         Environment.GetEnvironmentVariable(DataDirectoryVariable) is { Length: > 0 } dir ? Path.GetFullPath(dir) : null;
 
-    /// <summary>%LocalAppData%\JoyConESP. Logs go here before the host (and IAppPaths) exists.</summary>
-    public static string LocalDataDirectory { get; } = DataDirectoryOverride is { } root
+    private static readonly Lazy<string> s_localDataDirectory = new(() => DataDirectoryOverride is { } root
         ? Path.Combine(root, "local")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JoyConESP");
+        : Core.Settings.AppPaths.ResolveAppFolder(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
 
-    public static string LogDirectory { get; } = Path.Combine(LocalDataDirectory, "logs");
+    /// <summary>
+    /// %LocalAppData%\ESPCon. Logs go here before the host (and IAppPaths) exists. Read only after the
+    /// single-instance check: the first read may rename the old JoyConESP folder (see AppPaths.ResolveAppFolder).
+    /// </summary>
+    public static string LocalDataDirectory => s_localDataDirectory.Value;
+
+    public static string LogDirectory => Path.Combine(LocalDataDirectory, "logs");
 
     /// <summary>"1.2.3" (informational version without the +commit suffix).</summary>
     public static string Version { get; } = ReadVersion(typeof(AppInfo).Assembly);

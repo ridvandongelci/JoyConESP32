@@ -425,7 +425,7 @@ public sealed class DongleConnection : IDongleConnection
         }
         catch (DeviceException ex) when (ex.Kind == DeviceErrorKind.Timeout)
         {
-            throw new DeviceException(DeviceErrorKind.Timeout, $"No JoyConESP firmware answered on {PortName}.", ex);
+            throw new DeviceException(DeviceErrorKind.Timeout, $"No ESPCon firmware answered on {PortName}.", ex);
         }
 
         if (f.Type != MessageType.HelloResp)
@@ -461,7 +461,7 @@ public sealed class DongleConnection : IDongleConnection
         _info = info!;
         _handshakeDone = true;
         _logger.LogInformation(
-            "Connected to JoyConESP {Firmware} ({Address}, {Type}) on {Port}",
+            "Connected to ESPCon {Firmware} ({Address}, {Type}) on {Port}",
             _info.FirmwareVersion,
             _info.BluetoothAddress,
             _info.ControllerType,

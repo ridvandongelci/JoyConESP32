@@ -105,7 +105,7 @@ public interface IInputEngine : IDisposable
     void StopAllMacros();
 }
 
-/// <summary>Mapping profiles on disk (%AppData%\JoyConESP\profiles). Thread-safe.</summary>
+/// <summary>Mapping profiles on disk (%AppData%\ESPCon\profiles). Thread-safe.</summary>
 public interface IProfileStore
 {
     /// <summary>User profiles followed by the built-in templates.</summary>

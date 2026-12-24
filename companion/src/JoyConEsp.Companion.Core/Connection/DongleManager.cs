@@ -635,7 +635,7 @@ public sealed class DongleManager : IDongleManager, IDisposable
                 }
                 catch (DeviceException ex)
                 {
-                    _logger.LogDebug("No JoyConESP on {Port}: {Message}", c.PortName, ex.Message);
+                    _logger.LogDebug("No ESPCon on {Port}: {Message}", c.PortName, ex.Message);
                     continue;
                 }
 
@@ -645,7 +645,7 @@ public sealed class DongleManager : IDongleManager, IDisposable
                     return;
                 }
 
-                _logger.LogInformation("{Port} has a different JoyConESP ({Address}); skipping", c.PortName, conn.Info.BluetoothAddress);
+                _logger.LogInformation("{Port} has a different ESPCon ({Address}); skipping", c.PortName, conn.Info.BluetoothAddress);
                 await conn.DisposeAsync().ConfigureAwait(false);
             }
 
@@ -665,7 +665,7 @@ public sealed class DongleManager : IDongleManager, IDisposable
                 }
             }
 
-            SetState(DongleState.NoDevice, "Plug in your JoyConESP dongle.");
+            SetState(DongleState.NoDevice, "Plug in your ESPCon board.");
         }
         finally
         {
