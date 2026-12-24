@@ -94,9 +94,7 @@ public sealed class ControllerPipeline : IHostedService
     {
         switch (action)
         {
-            case EngineAction.ToggleCapture:
-                _engine.CaptureEnabled = !_engine.CaptureEnabled;
-                break;
+            // ToggleCapture: the input engine flips capture itself (toggling here too undid it at once).
             case EngineAction.NextProfile:
             case EngineAction.PreviousProfile:
                 Run(async () =>
