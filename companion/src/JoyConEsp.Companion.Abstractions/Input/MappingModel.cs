@@ -61,6 +61,35 @@ public enum GamepadButton
     RightTrigger,
     /// <summary>The extra centre button: Capture on a Switch Pro Controller, touchpad click on a PlayStation pad.</summary>
     Share,
+
+    /// <summary>
+    /// HID buttons 15 to 24 by number, on gamepads read over HID: they have no standard meaning (Home is
+    /// button 17 on some Bluetooth pads). They press nothing on the Switch until bound.
+    /// </summary>
+    Button15,
+    Button16,
+    Button17,
+    Button18,
+    Button19,
+    Button20,
+    Button21,
+    Button22,
+    Button23,
+    Button24,
+}
+
+/// <summary>Helpers for the numbered gamepad buttons (<see cref="GamepadButton.Button15"/>…).</summary>
+public static class NumberedPadButtons
+{
+    public const int First = 15, Last = 24;
+
+    /// <summary>The numbered button for HID button <paramref name="number"/>, or null outside 15..24.</summary>
+    public static GamepadButton? For(int number) =>
+        number is >= First and <= Last ? GamepadButton.Button15 + (number - First) : null;
+
+    /// <summary>The HID number of a numbered button, or null for a named one.</summary>
+    public static int? NumberOf(GamepadButton button) =>
+        button is >= GamepadButton.Button15 and <= GamepadButton.Button24 ? First + (button - GamepadButton.Button15) : null;
 }
 
 /// <summary>A physical input. <see cref="Code"/>'s meaning depends on <see cref="Kind"/>.</summary>

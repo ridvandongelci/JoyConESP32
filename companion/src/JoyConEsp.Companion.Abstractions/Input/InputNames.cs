@@ -49,6 +49,7 @@ public static class InputNames
             GamepadButton.DPadDown => "D-pad ↓",
             GamepadButton.DPadLeft => "D-pad ←",
             GamepadButton.DPadRight => "D-pad →",
+            var b when NumberedPadButtons.NumberOf(b) is { } n => $"button {n}",
             var b => b.ToString(),
         },
         _ => "?",

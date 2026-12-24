@@ -493,7 +493,7 @@ public sealed class InputEngine : IInputEngine
         GamepadButton? hit = null;
         if (pressed != 0)
         {
-            for (int i = 0; i <= (int)GamepadButton.Share; i++)
+            for (int i = 0; i <= (int)GamepadButton.Button24; i++)
             {
                 if (i is (int)GamepadButton.LeftTrigger or (int)GamepadButton.RightTrigger) continue; // analog, below
                 if ((pressed & (1u << i)) != 0) { hit = (GamepadButton)i; break; }

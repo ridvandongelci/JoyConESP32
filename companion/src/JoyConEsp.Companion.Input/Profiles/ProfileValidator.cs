@@ -236,7 +236,7 @@ public static class ProfileValidator
         InputSourceKind.Key => s.Code is > 0 and < 255,
         InputSourceKind.MouseButton => s.Code is >= 0 and <= (int)MouseButton.X2,
         InputSourceKind.MouseWheel => s.Code is >= 0 and <= (int)WheelDirection.Right,
-        InputSourceKind.GamepadButton => s.Code is >= 0 and <= (int)GamepadButton.Share,
+        InputSourceKind.GamepadButton => s.Code is >= 0 and <= (int)GamepadButton.Button24,
         _ => false,
     };
 

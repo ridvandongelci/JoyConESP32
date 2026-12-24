@@ -1,5 +1,7 @@
 using JoyConEsp.Companion.Input.Mapping;
 using JoyConEsp.Companion.Input.Platform.Hid;
+using JoyConEsp.Companion.Input.Profiles;
+using JoyConEsp.Companion.Switch;
 
 namespace JoyConEsp.Companion.Input.Tests;
 
@@ -139,5 +141,49 @@ public class ButtonSetupTests
         var copy = layout.Clone();
         copy.Buttons![GamepadButton.Guide] = 13;
         Assert.Equal(17, layout.Buttons[GamepadButton.Guide]);
+    }
+
+    [Fact]
+    public void HomeOnButton17ComesThroughByNumberWithoutASetUp()
+    {
+        var f = new HatCopyFilter();
+        Assert.Equal(Bits(GamepadButton.Button17), Report(f, B(17), 8).Buttons);
+        // The D-pad copies on 15 and 16 never come through as numbered buttons.
+        Assert.Equal(Bits(GamepadButton.DPadLeft), Report(f, B(15), 6).Buttons);
+        Assert.Equal(Bits(GamepadButton.DPadRight), Report(f, B(16), 2).Buttons);
+        Assert.Equal(0u, Report(f, 0, 8).Buttons);
+        Assert.Equal("Gamepad button 17", InputNames.Describe(InputSource.Pad(GamepadButton.Button17)));
+        Assert.Null(NumberedPadButtons.For(25));
+        Assert.Equal(24, NumberedPadButtons.NumberOf(GamepadButton.Button24));
+    }
+
+    [Fact]
+    public void AfterASetUpButtonsTheLayoutDoesNotUseComeThroughByNumber()
+    {
+        var map = new Dictionary<GamepadButton, int> { [GamepadButton.A] = 1, [GamepadButton.Guide] = 17 };
+        var pad = new GamepadState();
+        HidPadMapper.ApplyButtonLayout(map, B(17, 18, 15), hasHat: true, ref pad, numbered: B(17, 18)); // 15 is a D-pad copy
+        Assert.Equal(Bits(GamepadButton.Guide, GamepadButton.Button18), pad.Buttons);
+    }
+
+    [Fact]
+    public void ANumberedButtonPressesNothingUntilBound()
+    {
+        var free = new Rig(P.Empty(p => p.Gamepad.Enabled = true));
+        free.Input.Gamepad = new GamepadState { Connected = true, Buttons = Bits(GamepadButton.Button17) };
+        Assert.Equal(SwitchButton.None, free.Tick().Buttons);
+
+        var bound = new Rig(P.Empty(p =>
+        {
+            p.Gamepad.Enabled = true;
+            p.Bindings.Add(new Binding { Source = InputSource.Pad(GamepadButton.Button17), Target = BindingTarget.ForButton(SwitchButton.Home) });
+        }));
+        bound.Input.Gamepad = new GamepadState { Connected = true, Buttons = Bits(GamepadButton.Button17) };
+        Assert.Equal(SwitchButton.Home, bound.Tick().Buttons);
+
+        // A saved binding on it survives the profile checks.
+        var p = P.Empty(x => x.Bindings.Add(new Binding { Source = InputSource.Pad(GamepadButton.Button24), Target = BindingTarget.ForButton(SwitchButton.Home) }));
+        ProfileValidator.Sanitize(p);
+        Assert.Single(p.Bindings);
     }
 }

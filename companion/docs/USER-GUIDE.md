@@ -76,6 +76,8 @@ A ⚠ on a key means it also presses something else. That's allowed, so one key 
 Gamepad buttons press the matching Switch button without any binding. Bind a gamepad button here (or to a
 stick direction, macro or shortcut) and it does only what you bound it to: bind the bottom face button to
 *A* and it presses A, no longer B. Remove the binding and it presses its usual button again.
+Some controllers have buttons with no standard meaning, such as Home on some Bluetooth pads. They show as
+*Gamepad button 17* and so on, and press nothing until you bind them (or run **Set up buttons…**).
 
 - **Profiles:** the built-in layouts are read-only templates. Use **Duplicate** to make your own copy. Switch
   profiles from the Dashboard, the tray, or a "Next profile" key. **Export** a profile to share it as a

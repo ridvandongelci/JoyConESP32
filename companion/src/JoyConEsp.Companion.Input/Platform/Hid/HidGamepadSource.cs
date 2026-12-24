@@ -511,13 +511,13 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         {
             ulong buttons = HidPadMapper.RawMask(_usages.AsSpan(0, (int)count));
             _parseButtons = buttons;
+            ulong kept = _hasHat ? _hatCopies.Filter(buttons, hat) : buttons;
             if (layout?.Buttons is { } map)
             {
-                HidPadMapper.ApplyButtonLayout(map, buttons, _hasHat, ref pad);
+                HidPadMapper.ApplyButtonLayout(map, buttons, _hasHat, ref pad, kept);
             }
             else
             {
-                ulong kept = _hasHat ? _hatCopies.Filter(buttons, hat) : buttons;
                 Span<ushort> usages = stackalloc ushort[64];
                 int n = 0;
                 foreach (var u in HidPadMapper.Usages(kept)) usages[n++] = u;

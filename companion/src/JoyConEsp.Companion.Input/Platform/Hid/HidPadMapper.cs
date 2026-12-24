@@ -215,7 +215,10 @@ internal static class HidPadMapper
         _ => null,
     };
 
-    /// <summary>Sets the buttons for the pressed HID button numbers (1-based usages). Mapped triggers read as fully pressed.</summary>
+    /// <summary>
+    /// Sets the buttons for the pressed HID button numbers (1-based usages). Mapped triggers read as fully
+    /// pressed. Buttons 15 to 24 past the layout's own list come through by number (<see cref="GamepadButton.Button15"/>…).
+    /// </summary>
     public static void ApplyButtons(HidPadLayout layout, ReadOnlySpan<ushort> pressedUsages, ref GamepadState pad)
     {
         var map = layout switch
@@ -229,7 +232,11 @@ internal static class HidPadMapper
         foreach (var usage in pressedUsages)
         {
             int i = usage - 1;
-            if ((uint)i >= (uint)map.Length) continue;
+            if ((uint)i >= (uint)map.Length)
+            {
+                if (NumberedPadButtons.For(usage) is { } numbered) bits |= GamepadState.Bit(numbered);
+                continue;
+            }
             var b = map[i];
             if (b == GamepadButton.LeftTrigger) lt = 1;
             else if (b == GamepadButton.RightTrigger) rt = 1;
@@ -263,12 +270,21 @@ internal static class HidPadMapper
     /// <summary>
     /// Buttons from the user's set-up: <paramref name="map"/> gives each gamepad button's HID number;
     /// unlisted buttons do nothing. With a hat the D-pad comes from it (see <see cref="ApplyHat"/>),
-    /// otherwise from the D-pad buttons in the map.
+    /// otherwise from the D-pad buttons in the map. Buttons 15 to 24 that the map doesn't use come through
+    /// by number when held in <paramref name="numbered"/> (the buttons without D-pad copies).
     /// </summary>
-    public static void ApplyButtonLayout(IReadOnlyDictionary<GamepadButton, int> map, ulong raw, bool hasHat, ref GamepadState pad)
+    public static void ApplyButtonLayout(IReadOnlyDictionary<GamepadButton, int> map, ulong raw, bool hasHat, ref GamepadState pad, ulong numbered = 0)
     {
         uint bits = 0;
         float lt = 0, rt = 0;
+        foreach (var (button, number) in map)
+        {
+            if (number is >= 1 and <= 64) numbered &= ~(1UL << (number - 1));
+        }
+        for (int n = NumberedPadButtons.First; n <= NumberedPadButtons.Last; n++)
+        {
+            if ((numbered & (1UL << (n - 1))) != 0) bits |= GamepadState.Bit(NumberedPadButtons.For(n)!.Value);
+        }
         foreach (var (button, number) in map)
         {
             if (number is < 1 or > 64 || (raw & (1UL << (number - 1))) == 0) continue;
