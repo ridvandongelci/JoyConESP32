@@ -110,7 +110,10 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
         _dongle.StateChanged += (_, _) => _ui.Post(OnDongleStateChanged);
         Status.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(AppStatus.WifiOn) or nameof(AppStatus.ControllerType) or nameof(AppStatus.Status)) RefreshFromStatus();
+            // Only when the board's type really changes: the status arrives several times a second, and
+            // re-selecting the board's type on each one undid a click on another card before it was asked.
+            if (e.PropertyName is nameof(AppStatus.ControllerType) or nameof(AppStatus.IsConnected)) RefreshType();
+            if (e.PropertyName is nameof(AppStatus.WifiOn) or nameof(AppStatus.Status)) RefreshWifi();
             if (e.PropertyName is nameof(AppStatus.IsLinkOff) or nameof(AppStatus.CanDisconnect))
             {
                 DisconnectCommand.NotifyCanExecuteChanged();
@@ -158,7 +161,6 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
     // ---- Controller type ----
     public IReadOnlyList<ControllerTypeOption> ControllerTypes { get; }
     [ObservableProperty] private ControllerTypeOption? _selectedControllerType;
-    [ObservableProperty] private bool _controllerTypeChanged;
 
     // ---- Colours ----
     public IReadOnlyList<ColorPreset> ColorPresets { get; }
@@ -229,7 +231,6 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
         InstallUpdateCommand.NotifyCanExecuteChanged();
         ReinstallCommand.NotifyCanExecuteChanged();
         InstallFromFileCommand.NotifyCanExecuteChanged();
-        ApplyControllerTypeCommand.NotifyCanExecuteChanged();
         ApplyColorsCommand.NotifyCanExecuteChanged();
         StartPairingCommand.NotifyCanExecuteChanged();
         DisconnectCommand.NotifyCanExecuteChanged();
@@ -292,14 +293,19 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
 
     private void RefreshFromStatus()
     {
-        _syncingType = true;
-        try
-        {
-            SelectedControllerType = ControllerTypes.FirstOrDefault(o => o.Type == Status.ControllerType);
-            ControllerTypeChanged = false;
-        }
-        finally { _syncingType = false; }
+        RefreshType();
+        RefreshWifi();
+    }
 
+    private void RefreshType()
+    {
+        _syncingType = true;
+        try { SelectedControllerType = ControllerTypes.FirstOrDefault(o => o.Type == Status.ControllerType); }
+        finally { _syncingType = false; }
+    }
+
+    private void RefreshWifi()
+    {
         _syncingWifi = true;
         try { WifiEnabled = Status.WifiOn; }
         finally { _syncingWifi = false; }
@@ -485,23 +491,17 @@ public sealed partial class DeviceViewModel : ObservableObject, IPageViewModel
     // Controller type
     // =====================================================================
 
+    /// <summary>Clicking a card asks to switch straight away (like the Dashboard); cancelling shows the board's type again.</summary>
     partial void OnSelectedControllerTypeChanged(ControllerTypeOption? value)
     {
-        if (_syncingType) return;
-        ControllerTypeChanged = value is not null && value.Type != Status.ControllerType;
+        if (_syncingType || value is null || value.Type == Status.ControllerType || !CanUseBoard) return;
+        _ = ChangeControllerTypeAsync(value.Type);
     }
 
-    private bool CanApplyControllerType() => CanUseBoard && ControllerTypeChanged;
-
-    [RelayCommand(CanExecute = nameof(CanApplyControllerType))]
-    private async Task ApplyControllerTypeAsync()
+    private async Task ChangeControllerTypeAsync(ControllerType type)
     {
-        if (SelectedControllerType is not { } option) return;
-        if (await Link.ChangeTypeAsync(option.Type).ConfigureAwait(true)) ControllerTypeChanged = false;
-        else RefreshFromStatus();
+        if (!await Link.ChangeTypeAsync(type).ConfigureAwait(true)) RefreshType();
     }
-
-    partial void OnControllerTypeChangedChanged(bool value) => ApplyControllerTypeCommand.NotifyCanExecuteChanged();
 
     // =====================================================================
     // Colours

@@ -71,6 +71,18 @@ public interface IInputEngine : IDisposable
     void SetRumble(float amplitude);
 
     /// <summary>
+    /// The raw axes of the HID gamepad used most recently (not XInput pads, whose sticks are fixed), or null if
+    /// none is connected. For the stick set-up; any thread.
+    /// </summary>
+    PadAxesSnapshot? GetGamepadAxes();
+
+    /// <summary>Which axes each HID gamepad model reports its sticks on, keyed by <see cref="PadAxesSnapshot.DeviceKey"/>.</summary>
+    void SetPadAxisLayouts(IReadOnlyDictionary<string, PadAxisLayout> layouts);
+
+    /// <summary>While true, gamepads send nothing to the Switch (the stick set-up moves the sticks on purpose).</summary>
+    bool GamepadPaused { get; set; }
+
+    /// <summary>
     /// Waits for the next key, mouse button, wheel notch or gamepad button, for "press
     /// the key to bind" dialogs. Capture output is suspended meanwhile, and the input
     /// isn't delivered to other apps. Esc cancels (returns null).

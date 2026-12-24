@@ -319,7 +319,20 @@
                                     <DataTemplate DataType="{x:Type ctl:PadStickRow}">
                                         <Grid Style="{StaticResource SettingRow}">
                                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="200" /></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                             <TextBlock Text="{Binding Title}" Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <!-- Which axes of the gamepad this stick reads, with the set-up -->
+                                            <DockPanel Grid.Row="1" Grid.ColumnSpan="5" Margin="0,8,0,0" LastChildFill="True">
+                                                <ui:Button DockPanel.Dock="Right" Content="Reset axes" Appearance="Transparent" Margin="8,0,0,0"
+                                                           Command="{Binding ResetAxesCommand}" Visibility="{Binding HasCustomAxes, Converter={StaticResource VisibleWhen}}"
+                                                           AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: reset axes'}"
+                                                           ToolTip="Go back to the axes the app finds by itself" />
+                                                <ui:Button DockPanel.Dock="Right" Content="Set up axes…" Icon="{ui:SymbolIcon Games24}"
+                                                           Command="{Binding SetUpAxesCommand}" IsEnabled="{Binding CanSetUpAxes}"
+                                                           AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: set up axes'}"
+                                                           ToolTip="Stick moves the wrong way or not at all? Push it right, left, up and down and the app finds the axes it uses." />
+                                                <TextBlock Text="{Binding AxesText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            </DockPanel>
                                             <CheckBox Grid.Column="1" Content="Invert left/right" IsChecked="{Binding InvertX}" Margin="0,0,16,0" VerticalAlignment="Center"
                                                       AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: invert left and right'}" />
                                             <CheckBox Grid.Column="2" Content="Invert up/down" IsChecked="{Binding InvertY}" Margin="0,0,16,0" VerticalAlignment="Center"

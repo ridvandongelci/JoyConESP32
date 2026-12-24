@@ -3,6 +3,7 @@ using JoyConEsp.Companion.Core.Connection;
 using JoyConEsp.Companion.Core.Discovery;
 using JoyConEsp.Companion.Core.Settings;
 using JoyConEsp.Companion.Device;
+using JoyConEsp.Companion.Input;
 using JoyConEsp.Companion.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -79,6 +80,34 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(profile, again.Current.ActiveProfileId);
         Assert.Equal(800, again.Current.Window!.Width);
         Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task Gamepad_stick_axes_round_trip()
+    {
+        string file = Path.Combine(_dir, "settings.json");
+        var store = new JsonSettingsStore(file);
+        await store.LoadAsync();
+        Assert.Empty(store.Current.PadAxisLayouts);
+        await store.UpdateAsync(s => s.PadAxisLayouts["ABCD:12EF"] = new PadAxisLayout
+        {
+            Name = "Generic pad",
+            RightX = new PadAxisBinding(PadAxis.Z, false),
+            RightY = new PadAxisBinding(PadAxis.Slider, true),
+        });
+
+        string json = File.ReadAllText(file);
+        Assert.Contains("\"ABCD:12EF\"", json, StringComparison.Ordinal); // keys aren't camel-cased
+        Assert.Contains("\"Slider\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("isEmpty", json, StringComparison.Ordinal);
+
+        var again = new JsonSettingsStore(file);
+        await again.LoadAsync();
+        var layout = again.Current.PadAxisLayouts["ABCD:12EF"];
+        Assert.Equal("Generic pad", layout.Name);
+        Assert.Null(layout.LeftX);
+        Assert.Equal(new PadAxisBinding(PadAxis.Z, false), layout.RightX);
+        Assert.Equal(new PadAxisBinding(PadAxis.Slider, true), layout.RightY);
     }
 
     [Fact]

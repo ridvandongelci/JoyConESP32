@@ -70,6 +70,7 @@ public partial class App : Application
         try
         {
             engine.ApplySettings(settings.Capture);
+            engine.SetPadAxisLayouts(settings.PadAxisLayouts);
             engine.Start();
         }
         catch (Exception ex)

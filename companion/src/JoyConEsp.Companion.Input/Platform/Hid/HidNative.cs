@@ -66,7 +66,7 @@ internal static unsafe partial class HidNative
     public const ushort UsagePageButton = 0x09;
     public const ushort UsageJoystick = 0x04;
     public const ushort UsageGamepad = 0x05;
-    public const ushort UsageX = 0x30, UsageY = 0x31, UsageZ = 0x32, UsageRx = 0x33, UsageRy = 0x34, UsageRz = 0x35, UsageHat = 0x39;
+    public const ushort UsageX = 0x30, UsageY = 0x31, UsageZ = 0x32, UsageRx = 0x33, UsageRy = 0x34, UsageRz = 0x35, UsageSlider = 0x36, UsageDial = 0x37, UsageHat = 0x39;
 
     public const uint GENERIC_READ = 0x80000000;
     public const uint FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2;

@@ -23,6 +23,7 @@ internal sealed class HidGamepadSource : IDisposable
     private readonly ManualResetEventSlim _stop = new(false);
     private Thread? _watcher;
     private GamepadInfo[] _infos = [];
+    private IReadOnlyDictionary<string, PadAxisLayout> _axisLayouts = new Dictionary<string, PadAxisLayout>();
     private int _changed, _nextIndex = IndexBase, _disposed;
 
     public HidGamepadSource(ILogger log) => _log = log;
@@ -55,6 +56,36 @@ internal sealed class HidGamepadSource : IDisposable
         }
         if (best is not null) state = best.State;
         return Interlocked.Exchange(ref _changed, 0) != 0;
+    }
+
+    /// <summary>The raw axes of the pad <see cref="Poll"/> would use; null if none is connected.</summary>
+    public PadAxesSnapshot? ActiveAxes()
+    {
+        HidGamepadDevice? best = null;
+        lock (_lock)
+        {
+            foreach (var d in _devices)
+            {
+                if (!d.Alive) continue;
+                if (best is null || Better(d, best)) best = d;
+            }
+        }
+        return best?.Axes;
+    }
+
+    /// <summary>Stick set-ups by model ("VID:PID"); applies to connected pads at once and to pads plugged in later.</summary>
+    public void SetAxisLayouts(IReadOnlyDictionary<string, PadAxisLayout> layouts)
+    {
+        var copy = new Dictionary<string, PadAxisLayout>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, layout) in layouts)
+        {
+            if (layout is not null && !layout.IsEmpty) copy[key] = layout.Clone();
+        }
+        lock (_lock)
+        {
+            _axisLayouts = copy;
+            foreach (var d in _devices) d.AxisLayout = copy.GetValueOrDefault(d.DeviceKey);
+        }
     }
 
     private static bool Better(HidGamepadDevice a, HidGamepadDevice b)
@@ -121,9 +152,14 @@ internal sealed class HidGamepadSource : IDisposable
                 continue;
             }
             _nextIndex++;
-            lock (_lock) _devices.Add(device);
+            lock (_lock)
+            {
+                device.AxisLayout = _axisLayouts.GetValueOrDefault(device.DeviceKey);
+                _devices.Add(device);
+            }
             device.Start();
-            _log.LogInformation("Gamepad connected: {Name} ({Vid:X4}:{Pid:X4}, {Layout} layout).", device.Name, device.VendorId, device.ProductId, device.Layout);
+            _log.LogInformation("Gamepad connected: {Name} ({Vid:X4}:{Pid:X4}, {Layout} layout{Custom}).", device.Name, device.VendorId, device.ProductId, device.Layout,
+                device.AxisLayout is null ? "" : ", sticks set up by the user");
             changed = true;
         }
 
@@ -161,7 +197,10 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
     private readonly int _hatPositions = 8;
     private readonly HidAxis[] _fullAxes = HidPadMapper.NewFullReportAxes();
     private readonly Lock _stateLock = new();
+    private readonly float[] _parseRaw = PadAxesSnapshot.EmptyValues(); // reader thread only
+    private readonly float[] _raw = PadAxesSnapshot.EmptyValues();      // under _stateLock
     private GamepadState _state;
+    private volatile PadAxisLayout? _axisLayout;
     private Thread? _thread;
     private volatile bool _stopping, _alive = true;
     private int _disposed;
@@ -192,6 +231,22 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
     public ushort ProductId { get; }
     public HidPadLayout Layout { get; }
     public bool Alive => _alive;
+
+    /// <summary>The model, "VID:PID": stick set-ups are saved per model.</summary>
+    public string DeviceKey => PadAxesSnapshot.KeyFor(VendorId, ProductId);
+
+    /// <summary>The axes the user set up for this model; null = automatic.</summary>
+    public PadAxisLayout? AxisLayout
+    {
+        get => _axisLayout;
+        set => _axisLayout = value is null || value.IsEmpty ? null : value;
+    }
+
+    /// <summary>The latest raw axis readings (see <see cref="PadAxesSnapshot"/>).</summary>
+    public PadAxesSnapshot Axes
+    {
+        get { lock (_stateLock) return new PadAxesSnapshot(DeviceKey, Name, (float[])_raw.Clone()); }
+    }
 
     /// <summary>Environment.TickCount64 of the last real use (a button, a trigger or a stick pushed past halfway); 0 = never.</summary>
     public long LastActiveMs { get; private set; }
@@ -276,7 +331,7 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
             for (int u = first; u <= last; u++)
             {
                 if (u is < HidNative.UsageX or > HidNative.UsageHat) continue;
-                if (u is > HidNative.UsageRz and < HidNative.UsageHat) continue; // sliders, dials, wheels
+                if (u is > HidNative.UsageDial and < HidNative.UsageHat) continue; // wheels
                 if (list.Exists(v => v.Item1 == u)) continue;
                 if (u == HidNative.UsageHat) hatPositions = max - min + 1 == 4 ? 4 : 8;
                 list.Add(((ushort)u, new HidAxis(min, max), bits, signed));
@@ -350,16 +405,28 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         GamepadState pad;
         lock (_stateLock) pad = _state;
 
+        var layout = _axisLayout;
+        var axes = _parseRaw;
         bool parsed = false;
         if (Layout == HidPadLayout.Nintendo && report.Length >= 12 && report[0] is 0x30 or 0x31 or 0x32 or 0x33)
         {
             parsed = HidPadMapper.TryParseNintendoFull(report, _fullAxes, ref pad);
+            if (parsed)
+            {
+                // The full report has no HID axes: offer its sticks as X/Y and Rx/Ry, read the HID way (down = +1).
+                Array.Fill(axes, float.NaN);
+                axes[(int)PadAxis.X] = pad.LeftX;
+                axes[(int)PadAxis.Y] = -pad.LeftY;
+                axes[(int)PadAxis.Rx] = pad.RightX;
+                axes[(int)PadAxis.Ry] = -pad.RightY;
+            }
         }
         else
         {
-            parsed = ParseWithDescriptor(raw, (uint)report.Length, ref pad);
+            parsed = ParseWithDescriptor(raw, (uint)report.Length, layout, axes, ref pad);
         }
         if (!parsed) return;
+        if (layout is not null) HidPadMapper.ApplyAxisLayout(layout, axes, ref pad);
 
         pad.Connected = true;
         pad.NintendoLayout = Layout == HidPadLayout.Nintendo;
@@ -369,12 +436,17 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         {
             LastActiveMs = Environment.TickCount64;
         }
-        lock (_stateLock) _state = pad;
+        lock (_stateLock)
+        {
+            _state = pad;
+            axes.CopyTo(_raw, 0);
+        }
     }
 
     /// <summary>Reads the buttons, axes and hat the report descriptor declares. False if the report has none of them.</summary>
-    private bool ParseWithDescriptor(byte* report, uint length, ref GamepadState pad)
+    private bool ParseWithDescriptor(byte* report, uint length, PadAxisLayout? layout, float[] axes, ref GamepadState pad)
     {
+        Array.Fill(axes, float.NaN);
         bool any = false;
         uint count = (uint)_usages.Length;
         int st;
@@ -389,24 +461,28 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         }
 
         HidAxis? z = null, rz = null, rx = null, ry = null;
-        int zv = 0, rzv = 0, rxv = 0, ryv = 0;
+        int rxv = 0, ryv = 0;
         foreach (var (usage, axis, bits, signed) in _values)
         {
             if (HidNative.HidP_GetUsageValue(HidNative.HidP_Input, HidNative.UsagePageGenericDesktop, 0, usage, out uint raw, _preparsed, report, length)
                 != HidNative.HIDP_STATUS_SUCCESS) continue;
             any = true;
             int v = HidPadMapper.SignExtend(raw, bits, signed);
+            if (usage == HidNative.UsageHat)
+            {
+                HidPadMapper.ApplyHat(v - axis.Min, _hatPositions, ref pad);
+                continue;
+            }
+            float n = axis.Normalize(v);
+            axes[(int)HidPadMapper.AxisFor(usage)] = n;
             switch (usage)
             {
-                case HidNative.UsageX: pad.LeftX = axis.Normalize(v); break;
-                case HidNative.UsageY: pad.LeftY = -axis.Normalize(v); break; // HID Y grows downwards
-                case HidNative.UsageZ: z = axis; zv = v; break;
-                case HidNative.UsageRz: rz = axis; rzv = v; break;
+                case HidNative.UsageX: pad.LeftX = n; break;
+                case HidNative.UsageY: pad.LeftY = -n; break; // HID Y grows downwards
+                case HidNative.UsageZ: z = axis; break;
+                case HidNative.UsageRz: rz = axis; break;
                 case HidNative.UsageRx: rx = axis; rxv = v; break;
                 case HidNative.UsageRy: ry = axis; ryv = v; break;
-                case HidNative.UsageHat:
-                    HidPadMapper.ApplyHat(v - axis.Min, _hatPositions, ref pad);
-                    break;
             }
         }
 
@@ -415,18 +491,19 @@ internal sealed unsafe class HidGamepadDevice : IDisposable
         bool zRight = Layout == HidPadLayout.Sony || (Layout == HidPadLayout.Generic && z is not null && rz is not null);
         if (zRight)
         {
-            if (z is not null) pad.RightX = z.Normalize(zv);
-            if (rz is not null) pad.RightY = -rz.Normalize(rzv);
+            if (z is not null) pad.RightX = axes[(int)PadAxis.Z];
+            if (rz is not null) pad.RightY = -axes[(int)PadAxis.Rz];
             if (Layout == HidPadLayout.Sony)
             {
-                if (rx is not null) pad.LeftTrigger = Math.Max(pad.LeftTrigger, rx.Normalize01(rxv));
-                if (ry is not null) pad.RightTrigger = Math.Max(pad.RightTrigger, ry.Normalize01(ryv));
+                // Rx/Ry are the analog triggers, unless the user put a stick on them.
+                if (rx is not null && layout?.Uses(PadAxis.Rx) != true) pad.LeftTrigger = Math.Max(pad.LeftTrigger, rx.Normalize01(rxv));
+                if (ry is not null && layout?.Uses(PadAxis.Ry) != true) pad.RightTrigger = Math.Max(pad.RightTrigger, ry.Normalize01(ryv));
             }
         }
         else
         {
-            if (rx is not null) pad.RightX = rx.Normalize(rxv);
-            if (ry is not null) pad.RightY = -ry.Normalize(ryv);
+            if (rx is not null) pad.RightX = axes[(int)PadAxis.Rx];
+            if (ry is not null) pad.RightY = -axes[(int)PadAxis.Ry];
         }
         return any;
     }

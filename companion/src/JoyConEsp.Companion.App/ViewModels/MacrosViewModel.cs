@@ -22,13 +22,15 @@ public sealed partial class MacrosViewModel : ObservableObject, IPageViewModel
     private readonly IDialogService _dialogs;
     private readonly INotificationService _notify;
     private readonly IAppShell _shell;
+    private readonly ListenOverlayViewModel _listen;
     private readonly ILogger<MacrosViewModel> _log;
     private readonly DispatcherTimer _recordTimer;
     private DateTime _recordStarted;
 
     public MacrosViewModel(ProfileManager profiles, ProfileEditSession session, IInputEngine engine, IDialogService dialogs,
-        INotificationService notify, IAppShell shell, IUiDispatcher ui, ILogger<MacrosViewModel> log)
+        INotificationService notify, IAppShell shell, ListenOverlayViewModel listen, IUiDispatcher ui, ILogger<MacrosViewModel> log)
     {
+        _listen = listen;
         _profiles = profiles;
         Session = session;
         _engine = engine;
@@ -146,7 +148,7 @@ public sealed partial class MacrosViewModel : ObservableObject, IPageViewModel
 
     private void RaiseAll()
     {
-        foreach (var n in new[] { nameof(MacroName), nameof(PlayMode), nameof(Repeat), nameof(TotalText), nameof(HasSelection), nameof(IsReadOnly), nameof(CanEdit), nameof(ProfileName) })
+        foreach (var n in new[] { nameof(MacroName), nameof(PlayMode), nameof(Repeat), nameof(TotalText), nameof(HasSelection), nameof(IsReadOnly), nameof(CanEdit), nameof(ProfileName), nameof(BoundKeysText) })
         {
             OnPropertyChanged(n);
         }
@@ -301,8 +303,36 @@ public sealed partial class MacrosViewModel : ObservableObject, IPageViewModel
     [RelayCommand]
     private void StopAll() => _engine.StopAllMacros();
 
+    /// <summary>The inputs that play the selected macro, for example "F1, Mouse button 4"; empty if none.</summary>
+    public string BoundKeysText
+    {
+        get
+        {
+            if (SelectedMacro is not { } macro || Session.Profile is not { } profile) return "";
+            var keys = profile.Bindings
+                .Where(b => b.Target.Kind == TargetKind.Macro && b.Target.MacroId == macro.Id)
+                .Select(b => InputNames.Describe(b.Source))
+                .Distinct()
+                .ToList();
+            return keys.Count == 0 ? "Not bound to a key yet" : "Plays on " + string.Join(", ", keys);
+        }
+    }
+
     [RelayCommand]
-    private void BindToKey() => _shell.Navigate(AppPage.Controls);
+    private async Task BindToKeyAsync()
+    {
+        if (SelectedMacro is not { } macro || !await EnsureEditableAsync().ConfigureAwait(true)) return;
+        var source = await _listen.ListenForInputAsync($"Bind {macro.Name}").ConfigureAwait(true);
+        if (source is null || Session.Profile is not { } profile || !ReferenceEquals(SelectedMacro, macro)) return;
+        bool exists = profile.Bindings.Any(b => b.Source == source && b.Target.Kind == TargetKind.Macro && b.Target.MacroId == macro.Id);
+        if (!exists)
+        {
+            profile.Bindings.Add(new Binding { Source = source, Target = BindingTarget.ForMacro(macro.Id) });
+            Changed();
+        }
+        OnPropertyChanged(nameof(BoundKeysText));
+        _notify.Notify("Macro bound", $"{InputNames.Describe(source)} plays {macro.Name} while capture is on.", NotifyKind.Success);
+    }
 }
 
 /// <summary>One step of the selected macro.</summary>

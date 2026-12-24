@@ -17,11 +17,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IAppShell _shell;
     private readonly IUiDispatcher _ui;
 
-    public MainWindowViewModel(AppStatus status, ListenOverlayViewModel listen, AmiiboController amiibo, ControllerPipeline pipeline,
+    public MainWindowViewModel(AppStatus status, ListenOverlayViewModel listen, StickSetupViewModel stickSetup, AmiiboController amiibo, ControllerPipeline pipeline,
         ISettingsStore settings, IAppUpdateService updates, INotificationService notify, IAppShell shell, IUiDispatcher ui)
     {
         Status = status;
         Listen = listen;
+        StickSetup = stickSetup;
         _amiibo = amiibo;
         _settings = settings;
         _updates = updates;
@@ -45,6 +46,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public AppStatus Status { get; }
 
     public ListenOverlayViewModel Listen { get; }
+
+    public StickSetupViewModel StickSetup { get; }
 
     public string Title => AppInfo.ProductName;
 

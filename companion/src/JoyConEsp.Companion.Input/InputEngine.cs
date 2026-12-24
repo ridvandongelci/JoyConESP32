@@ -208,6 +208,25 @@ public sealed class InputEngine : IInputEngine
     public IReadOnlyList<GamepadInfo> GetGamepads() => [.. _pads.Gamepads, .. _hidPads.Gamepads];
 
     /// <inheritdoc />
+    public PadAxesSnapshot? GetGamepadAxes() => _hidPads.ActiveAxes();
+
+    /// <inheritdoc />
+    public void SetPadAxisLayouts(IReadOnlyDictionary<string, PadAxisLayout> layouts)
+    {
+        ArgumentNullException.ThrowIfNull(layouts);
+        _hidPads.SetAxisLayouts(layouts);
+    }
+
+    private volatile bool _gamepadPaused;
+
+    /// <inheritdoc />
+    public bool GamepadPaused
+    {
+        get => _gamepadPaused;
+        set => _gamepadPaused = value;
+    }
+
+    /// <inheritdoc />
     public void SetRumble(float amplitude)
     {
         if (!float.IsFinite(amplitude)) amplitude = 0;
@@ -399,6 +418,7 @@ public sealed class InputEngine : IInputEngine
         {
             RememberPad(in pad);
         }
+        if (_gamepadPaused) pad = default;
         _snapshot.Gamepad = pad;
         _snapshot.Timestamp = now;
         uint held = pad.Connected ? pad.Buttons : 0;

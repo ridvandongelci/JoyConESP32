@@ -50,6 +50,7 @@ public partial class MainWindow : FluentWindow
         StateChanged += OnStateChanged;
         Closing += OnClosing;
         PreviewKeyDown += OnPreviewKeyDown;
+        PreviewKeyUp += OnPreviewKeyUp;
     }
 
     public MainWindowViewModel ViewModel { get; }
@@ -207,6 +208,20 @@ public partial class MainWindow : FluentWindow
 
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        // While "Press a key…" is open the key is for the binding, not the window: the input engine
+        // normally keeps it from us, but when Windows skips its hook the key arrives here too, and Space or
+        // Enter would press whatever button has focus behind the overlay.
+        if (ViewModel.Listen.IsOpen)
+        {
+            e.Handled = true;
+            return;
+        }
+        if (ViewModel.StickSetup.IsOpen)
+        {
+            if (e.Key == Key.Escape) ViewModel.StickSetup.Cancel();
+            e.Handled = true;
+            return;
+        }
         // Ctrl+1..7 jump between pages (keyboard navigation).
         if (Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control || ViewModel.ShowOnboarding) return;
         AppPage? page = e.Key switch
@@ -225,6 +240,11 @@ public partial class MainWindow : FluentWindow
             Navigate(p);
             e.Handled = true;
         }
+    }
+
+    private void OnPreviewKeyUp(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (ViewModel.Listen.IsOpen || ViewModel.StickSetup.IsOpen) e.Handled = true; // buttons click on Space key-up
     }
 
     private void ConnectionPill_Click(object sender, MouseButtonEventArgs e) => Navigate(AppPage.Device);

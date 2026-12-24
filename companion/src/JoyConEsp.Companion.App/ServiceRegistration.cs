@@ -64,6 +64,7 @@ public static class ServiceRegistration
         // View models
         services.AddSingleton<AppStatus>();
         services.AddSingleton<ListenOverlayViewModel>();
+        services.AddSingleton<StickSetupViewModel>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddTransient<OnboardingViewModel>();
         services.AddSingleton<DashboardViewModel>();

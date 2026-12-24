@@ -622,17 +622,7 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         var listen = Volatile.Read(ref _listen);
         if (listen is not null && !listen.IsCompleted)
         {
-            if (wasDown) return false;
-            if (listen.IsHotkey)
-            {
-                if (VirtualKey.IsModifier(vk)) return false;
-                var mods = CurrentModifiers();
-                listen.TryComplete(vk == VirtualKey.Escape && mods == ModifierKeys.None ? null : new Hotkey(mods, vk));
-            }
-            else
-            {
-                listen.TryComplete(vk == VirtualKey.Escape ? null : InputSource.Key(vk));
-            }
+            if (wasDown || !CompleteListen(listen, vk)) return false;
             _swallowedKey[vk] = true;
             return true;
         }
@@ -652,6 +642,25 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Answers a listen request with a key press: Esc cancels, a hotkey request waits for a non-modifier
+    /// key and takes the modifiers held with it. Returns false if the key doesn't answer it.
+    /// </summary>
+    private bool CompleteListen(ListenRequest listen, int vk)
+    {
+        if (listen.IsHotkey)
+        {
+            if (VirtualKey.IsModifier(vk)) return false;
+            var mods = CurrentModifiers();
+            listen.TryComplete(vk == VirtualKey.Escape && mods == ModifierKeys.None ? null : new Hotkey(mods, vk));
+        }
+        else
+        {
+            listen.TryComplete(vk == VirtualKey.Escape ? null : InputSource.Key(vk));
+        }
+        return true;
     }
 
     /// <summary>Returns true to swallow. Same constraints as <see cref="OnKeyboardHook"/>.</summary>
@@ -886,11 +895,20 @@ internal sealed unsafe class Win32CaptureHost : IDisposable
         bool wasDown = _rawKey[vk];
         _rawKey[vk] = !up;
 
-        // A live hook swallows the hotkey, so raw input only sees it when the hook missed it: the hook
-        // was removed by Windows, or is too slow to answer in time. Toggle from here instead.
+        // A live hook swallows the key that answers a listen request (binding a key, recording a
+        // shortcut), so raw input only sees it when Windows didn't call the hook. Windows sometimes skips
+        // the hook for seconds at a time (most often just after start-up), so answer from here too.
+        var listen = Volatile.Read(ref _listen);
+        if (listen is not null && !listen.IsCompleted)
+        {
+            if (!up && !wasDown && CompleteListen(listen, vk))
+                _log.LogDebug("Listen answered by raw input (the keyboard hook missed VKey 0x{Vk:X2}).", vk);
+            return;
+        }
+
+        // Same for the capture hotkey: toggle from here when the hook missed it.
         var cfg = Volatile.Read(ref _config);
-        if (!up && !wasDown && vk == cfg.HotkeyVk && ModifiersMatch(CurrentModifiers(), cfg.HotkeyModifiers)
-            && Volatile.Read(ref _listen) is not { IsCompleted: false })
+        if (!up && !wasDown && vk == cfg.HotkeyVk && ModifiersMatch(CurrentModifiers(), cfg.HotkeyModifiers))
         {
             _log.LogDebug("Capture toggle hotkey seen by raw input (the keyboard hook missed it).");
             TriggerHotkey();

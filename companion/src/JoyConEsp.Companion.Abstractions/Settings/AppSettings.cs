@@ -47,6 +47,12 @@ public sealed class AppSettings
     /// <summary>How the board is held when it plays as a single Joy-Con (the app adapts sticks and buttons to it).</summary>
     public JoyConGrip JoyConGrip { get; set; } = JoyConGrip.Sideways;
 
+    /// <summary>
+    /// Stick axes of HID gamepads the user set up on the Gamepad tab, keyed by model ("VID:PID").
+    /// Belongs to the controller, not the profile: the same pad reports the same axes in every profile.
+    /// </summary>
+    public Dictionary<string, PadAxisLayout> PadAxisLayouts { get; set; } = [];
+
     // Amiibo
     public Guid? SelectedAmiiboId { get; set; }
 

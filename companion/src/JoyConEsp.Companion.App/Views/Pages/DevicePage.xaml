@@ -252,9 +252,6 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding ControllerTypeChanged, Converter={StaticResource VisibleWhen}}">
-                    <ui:Button Content="Change and restart" Appearance="Primary" Command="{Binding ApplyControllerTypeCommand}" />
-                </StackPanel>
             </StackPanel>
         </Border>
 

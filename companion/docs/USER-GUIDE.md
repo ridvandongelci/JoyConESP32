@@ -83,7 +83,10 @@ A ⚠ on a key means it also presses something else. That's allowed, so one key 
   normalisation.
 - **Gamepad tab:** dead zone, rumble, and your gamepad's layout:
   - **Sticks:** send each stick to the left stick, the right stick, the D-pad, or nowhere, and invert either
-    axis.
+    axis. If a stick moves the wrong way or not at all (common on generic USB and Bluetooth pads), click
+    **Set up axes…** and push the stick all the way right, left, up and down, letting it go back to the
+    middle each time. The app finds the axes it uses and remembers them for that model of controller in every
+    profile. **Reset axes** goes back to automatic. Xbox controllers don't need this.
   - **Buttons:** choose what every button and trigger presses on the Switch, or *Nothing*. Press a button on
     your gamepad and its row lights up. Until you change a row, *Match button positions* picks the default
     (Xbox A as Switch B, by position, or as A, by label). **Reset to default layout** undoes your changes.
@@ -100,8 +103,9 @@ each step's duration, reorder steps, and choose:
 - **WhileHeld**: plays while the key is held.
 - **Toggle**: press to start, press again to stop.
 
-Set a repeat count; 0 means until stopped. **Test on the Switch** plays the macro right away. Bind it to a key
-on the Controls page, under **Shortcuts and macros**.
+Set a repeat count; 0 means until stopped. **Test on the Switch** plays the macro right away. Click **Bind to a
+key…** and press the key, mouse button or gamepad button that should play it; the keys it plays on are shown
+under the button. Change or remove them on the Controls page, under **Shortcuts and macros**.
 
 ## Amiibo
 
@@ -121,7 +125,8 @@ needs encrypted 540-byte NTAG215 dumps of figures you own, as made by common ami
 - Shows the firmware version, Bluetooth state and player number.
 - **Install firmware updates.** The app tells you when one is available and never installs one without
   asking. You can also install a `.jcfw` file you downloaded.
-- **Change the controller type.** You need to pair again afterwards.
+- **Change the controller type:** click Pro Controller, Joy-Con (L) or Joy-Con (R) and confirm. The board
+  restarts as the new controller; pair it again afterwards.
 - **Disconnect / Connect** the board from the Switch without unplugging it.
 - **Change the controller colours** the Switch shows.
 - **Reset the board.** It forgets the Switch pairing and the board's settings; use it to pair with a
@@ -141,6 +146,7 @@ needs encrypted 540-byte NTAG215 dumps of figures you own, as made by common ami
 | The Switch doesn't connect | Wake the Switch: the board **can't wake a sleeping Switch**, because only Nintendo's own controllers can. On the Switch, open Change Grip/Order once. If it still won't connect, use Device → **Reset…** and pair again. |
 | Keys type into other apps while playing | Settings → turn on "Keep mapped keys away from other apps". |
 | The mouse pointer escapes the window | Settings → turn on "Lock the mouse pointer while capturing". |
+| A gamepad stick moves the wrong way or does nothing | Controls → Gamepad → **Set up axes…** on that stick. |
 | The camera only turns with fast mouse movement | Controls → Mouse → raise **Small-movement boost**. |
 | A game doesn't react to the amiibo | Make sure the controller type is Pro Controller or right Joy-Con, and tap the amiibo when the game shows the "touch amiibo" screen. |
 

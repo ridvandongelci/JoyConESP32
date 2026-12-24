@@ -7,6 +7,7 @@ using JoyConEsp.Companion.App.ViewModels.Controls;
 using JoyConEsp.Companion.Device;
 using JoyConEsp.Companion.Input;
 using JoyConEsp.Companion.Switch;
+using JoyConEsp.Companion.Settings;
 using Microsoft.Extensions.Logging;
 
 namespace JoyConEsp.Companion.App.ViewModels;
@@ -30,11 +31,17 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
     private readonly ILogger<ControlsViewModel> _log;
     private readonly IInputEngine _engine;
     private readonly System.Windows.Threading.DispatcherTimer _padTimer;
+    private readonly StickSetupViewModel _stickSetup;
+    private readonly ISettingsStore _settings;
+    private string? _axesShownFor = "";
     private bool _syncing;
 
     public ControlsViewModel(ProfileManager profiles, IProfileStore store, ProfileEditSession session, IDongleManager dongle, ListenOverlayViewModel listen,
-        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, IInputEngine engine, ILogger<ControlsViewModel> log)
+        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, IInputEngine engine, StickSetupViewModel stickSetup,
+        ISettingsStore settings, ILogger<ControlsViewModel> log)
     {
+        _stickSetup = stickSetup;
+        _settings = settings;
         _engine = engine;
         _profiles = profiles;
         _store = store;
@@ -49,7 +56,11 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
         _store.Changed += (_, _) => _ui.Post(RefreshProfileList);
         _engine.GamepadsChanged += (_, _) => _ui.Post(() => OnPropertyChanged(nameof(GamepadStatus)));
         _padTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        _padTimer.Tick += (_, _) => ShowHeldPadButtons();
+        _padTimer.Tick += (_, _) =>
+        {
+            ShowHeldPadButtons();
+            ShowStickAxes(force: false);
+        };
     }
 
     public ProfileEditSession Session { get; }
@@ -374,6 +385,46 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
         }
         PadStickRows.Add(new PadStickRow(this, true, g.LeftStick ?? new PadStickMapping { Target = PadStickTarget.LeftStick }));
         PadStickRows.Add(new PadStickRow(this, false, g.RightStick ?? new PadStickMapping { Target = PadStickTarget.RightStick }));
+        ShowStickAxes(force: true);
+    }
+
+    /// <summary>Shows which axes the sticks read on the gamepad in use (when it changes, or when forced).</summary>
+    private void ShowStickAxes(bool force)
+    {
+        var pad = _engine.GetGamepadAxes();
+        if (!force && string.Equals(pad?.DeviceKey, _axesShownFor, StringComparison.OrdinalIgnoreCase)) return;
+        _axesShownFor = pad?.DeviceKey;
+        var layout = pad is null ? null : _settings.Current.PadAxisLayouts?.GetValueOrDefault(pad.DeviceKey);
+        foreach (var row in PadStickRows) row.ShowAxes(pad, layout);
+    }
+
+    public async Task SetUpStickAxesAsync(bool leftStick)
+    {
+        string stick = leftStick ? "left" : "right";
+        var outcome = await _stickSetup.RunAsync(leftStick).ConfigureAwait(true);
+        switch (outcome)
+        {
+            case StickSetupOutcome.NoGamepad:
+                await _dialogs.ShowMessageAsync("No gamepad to set up",
+                    "Connect the gamepad (USB or Bluetooth) and try again. Xbox controllers, and others that work as one, " +
+                    "always report their sticks the standard way, so they don't need this.").ConfigureAwait(true);
+                break;
+            case StickSetupOutcome.Saved:
+                _notify.Notify("Stick set up", $"The {stick} stick now reads the {_stickSetup.LastResult}. Saved for this controller in every profile.",
+                    NotifyKind.Success);
+                break;
+            case StickSetupOutcome.Stopped:
+                _notify.Notify("Stick set-up stopped", "The gamepad disconnected, or nothing moved for 30 seconds. Nothing was changed.", NotifyKind.Warning);
+                break;
+        }
+        ShowStickAxes(force: true);
+    }
+
+    public async Task ResetStickAxesAsync(bool leftStick)
+    {
+        if (_engine.GetGamepadAxes() is not { } pad) return;
+        await _stickSetup.ResetAsync(pad.DeviceKey, leftStick).ConfigureAwait(true);
+        ShowStickAxes(force: true);
     }
 
     /// <summary>Shows the current layout in the existing rows (after a preset change or a reset).</summary>

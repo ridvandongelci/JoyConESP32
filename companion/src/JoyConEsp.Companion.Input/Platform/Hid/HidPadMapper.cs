@@ -105,6 +105,40 @@ internal static class HidPadMapper
         GamepadButton.Guide, GamepadButton.Share,
     ];
 
+    /// <summary>The <see cref="PadAxis"/> of a HID Generic Desktop usage; None for anything else (the hat, wheels…).</summary>
+    public static PadAxis AxisFor(ushort usage) => usage switch
+    {
+        HidNative.UsageX => PadAxis.X,
+        HidNative.UsageY => PadAxis.Y,
+        HidNative.UsageZ => PadAxis.Z,
+        HidNative.UsageRx => PadAxis.Rx,
+        HidNative.UsageRy => PadAxis.Ry,
+        HidNative.UsageRz => PadAxis.Rz,
+        HidNative.UsageSlider => PadAxis.Slider,
+        HidNative.UsageDial => PadAxis.Dial,
+        _ => PadAxis.None,
+    };
+
+    /// <summary>
+    /// Puts the sticks the user set up on the axes they chose. <paramref name="raw"/> is indexed by
+    /// <see cref="PadAxis"/>, −1..1 the HID way (NaN = the pad has no such axis). Sticks without a
+    /// setting keep what the automatic mapping gave them.
+    /// </summary>
+    public static void ApplyAxisLayout(PadAxisLayout layout, ReadOnlySpan<float> raw, ref GamepadState pad)
+    {
+        if (layout.LeftX is { } lx) pad.LeftX = Read(lx, raw);
+        if (layout.LeftY is { } ly) pad.LeftY = Read(ly, raw);
+        if (layout.RightX is { } rx) pad.RightX = Read(rx, raw);
+        if (layout.RightY is { } ry) pad.RightY = Read(ry, raw);
+    }
+
+    private static float Read(PadAxisBinding binding, ReadOnlySpan<float> raw)
+    {
+        int i = (int)binding.Axis;
+        if (binding.Axis == PadAxis.None || i >= raw.Length || float.IsNaN(raw[i])) return 0f;
+        return Math.Clamp(binding.Invert ? -raw[i] : raw[i], -1f, 1f);
+    }
+
     public static HidPadLayout LayoutFor(ushort vid) => vid switch
     {
         NintendoVid => HidPadLayout.Nintendo,

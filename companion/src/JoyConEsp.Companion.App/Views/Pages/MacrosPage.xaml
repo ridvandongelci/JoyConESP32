@@ -68,7 +68,11 @@
             <!-- Record / test bar -->
             <Border Style="{StaticResource Surface}" Padding="16,12" Margin="0,0,0,12">
                 <Grid>
-                    <StackPanel Orientation="Horizontal">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <WrapPanel>
                         <ui:Button Command="{Binding ToggleRecordingCommand}" Appearance="Primary" Margin="0,0,8,0" MinWidth="120">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Record24" Filled="True" Margin="0,0,6,0" />
@@ -91,9 +95,14 @@
                         <ui:Button Content="Stop playing" Icon="{ui:SymbolIcon Stop24}" Margin="0,0,8,0" Command="{Binding StopAllCommand}" />
                         <TextBlock Text="{Binding RecordingText}" Style="{StaticResource Body}" Foreground="{StaticResource CaptureBrush}"
                                    VerticalAlignment="Center" FontWeight="SemiBold" />
+                    </WrapPanel>
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Top">
+                        <ui:Button Content="Bind to a key…" Icon="{ui:SymbolIcon Keyboard24}" HorizontalAlignment="Right"
+                                   Command="{Binding BindToKeyCommand}" IsEnabled="{Binding HasSelection}"
+                                   ToolTip="Press a key, mouse button or gamepad button that plays this macro. You can change or remove it on the Controls page, Shortcuts and macros tab." />
+                        <TextBlock Text="{Binding BoundKeysText}" Style="{StaticResource Caption}" Margin="0,6,0,0" HorizontalAlignment="Right"
+                                   Visibility="{Binding HasSelection, Converter={StaticResource VisibleWhen}}" />
                     </StackPanel>
-                    <ui:Button Content="Bind to a key…" HorizontalAlignment="Right" Command="{Binding BindToKeyCommand}" IsEnabled="{Binding HasSelection}"
-                               ToolTip="Macros are bound on the Controls page, Shortcuts and macros tab" />
                 </Grid>
             </Border>
 

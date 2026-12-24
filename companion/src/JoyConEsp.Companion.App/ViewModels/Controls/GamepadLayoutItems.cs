@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using JoyConEsp.Companion.App.Services;
 using JoyConEsp.Companion.Input;
 using JoyConEsp.Companion.Switch;
@@ -11,6 +12,12 @@ public interface IGamepadLayoutHost
     void SetPadTarget(GamepadButton pad, SwitchButton target);
 
     void SetPadStick(bool leftStick, PadStickTarget target, bool invertX, bool invertY);
+
+    /// <summary>"Push right, left, up, down": finds which HID axes the gamepad's stick is on.</summary>
+    Task SetUpStickAxesAsync(bool leftStick);
+
+    /// <summary>Puts the stick back on the automatic axes.</summary>
+    Task ResetStickAxesAsync(bool leftStick);
 }
 
 /// <summary>A choice in a "presses" list: a Switch button, or nothing.</summary>
@@ -184,4 +191,30 @@ public sealed partial class PadStickRow : ObservableObject
     }
 
     private void Push() => _host.SetPadStick(IsLeft, _selected.Target, _invertX, _invertY);
+
+    /// <summary>Which axes of the connected gamepad this stick reads, e.g. "DualSense: Z axis and Rz axis, set up by you".</summary>
+    [ObservableProperty] private string _axesText = "";
+
+    [ObservableProperty] private bool _hasCustomAxes;
+
+    [ObservableProperty] private bool _canSetUpAxes;
+
+    /// <summary>Shows the axes for <paramref name="pad"/> (null: no HID gamepad connected).</summary>
+    public void ShowAxes(PadAxesSnapshot? pad, PadAxisLayout? layout)
+    {
+        var (x, y) = IsLeft ? (layout?.LeftX, layout?.LeftY) : (layout?.RightX, layout?.RightY);
+        CanSetUpAxes = pad is not null;
+        HasCustomAxes = pad is not null && x is not null && y is not null;
+        AxesText = pad is null
+            ? "Connect a gamepad to set up its axes. Xbox controllers don't need it."
+            : HasCustomAxes
+                ? $"{pad.Name}: reads the {StickSetupViewModel.Describe(x!, y!)}, set up by you"
+                : $"{pad.Name}: axes found automatically";
+    }
+
+    [RelayCommand]
+    private Task SetUpAxesAsync() => _host.SetUpStickAxesAsync(IsLeft);
+
+    [RelayCommand]
+    private Task ResetAxesAsync() => _host.ResetStickAxesAsync(IsLeft);
 }

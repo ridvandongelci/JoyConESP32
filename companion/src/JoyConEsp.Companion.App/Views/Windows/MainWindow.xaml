@@ -189,6 +189,34 @@
             </Border>
         </Grid>
 
+        <!-- "Push the stick right…" overlay (gamepad stick set-up) -->
+        <Grid Grid.Row="0" Grid.RowSpan="2" Background="#99000000"
+              Visibility="{Binding StickSetup.IsOpen, Converter={StaticResource VisibleWhen}}">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32,24" CornerRadius="12" Width="480"
+                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="{Binding StickSetup.Title}" Style="{StaticResource CardTitle}" FontSize="18" />
+                    <TextBlock Text="{Binding StickSetup.PadName}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                    <TextBlock Text="{Binding StickSetup.Arrow}" FontSize="64" HorizontalAlignment="Center" Margin="0,12,0,0"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" AutomationProperties.Name="Direction" />
+                    <TextBlock Text="{Binding StickSetup.Instruction}" Style="{StaticResource Body}" FontSize="16" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,4"
+                               AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock Text="{Binding StickSetup.Detail}" Style="{StaticResource Caption}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding StickSetup.Problem}" Style="{StaticResource Caption}" Foreground="{StaticResource CaptureBrush}" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Visibility="{Binding StickSetup.Problem, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,16,0,16"
+                               Text="{Binding StickSetup.StepText}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <ui:Button Content="Start over" Margin="0,0,8,0" Command="{Binding StickSetup.RestartCommand}" />
+                        <ui:Button Content="Cancel" Command="{Binding StickSetup.CancelCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
         <!-- In-window dialogs -->
         <ui:ContentDialogHost x:Name="DialogHost" Grid.Row="0" Grid.RowSpan="2" />
     </Grid>
