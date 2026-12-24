@@ -29,13 +29,15 @@ public sealed class ControllerPipeline : IHostedService
     private readonly INotificationService _notify;
     private readonly IAppShell _shell;
     private readonly ILogger<ControllerPipeline> _log;
+    private readonly LicenceService _licence;
     private readonly ControllerLinkService _link;
     private bool _wasScanning;
     private bool _autoPlaced;
 
     public ControllerPipeline(IInputEngine engine, IDongleManager dongle, ProfileManager profiles, AmiiboController amiibo,
-        IAmiiboLibrary library, ISettingsStore settings, INotificationService notify, IAppShell shell, ControllerLinkService link, ILogger<ControllerPipeline> log)
+        IAmiiboLibrary library, ISettingsStore settings, INotificationService notify, IAppShell shell, ControllerLinkService link, LicenceService licence, ILogger<ControllerPipeline> log)
     {
+        _licence = licence;
         _link = link;
         _engine = engine;
         _dongle = dongle;
@@ -127,7 +129,13 @@ public sealed class ControllerPipeline : IHostedService
         if (scanning)
         {
             var selected = _amiibo.Selected;
-            if (settings.AutoTapAmiibo && selected is not null)
+            bool licensed = _licence.Has(Firmware.Licensing.LicensedFeature.Amiibo);
+            if (!licensed)
+            {
+                _notify.Notify("A game is scanning for an amiibo", ProRequiredException.MessageFor(Firmware.Licensing.LicensedFeature.Amiibo),
+                    NotifyKind.Info, important: true, onClick: _licence.ShowLicencePage);
+            }
+            else if (settings.AutoTapAmiibo && selected is not null)
             {
                 Run(async () =>
                 {
@@ -183,6 +191,10 @@ public sealed class ControllerPipeline : IHostedService
             try
             {
                 await action().ConfigureAwait(false);
+            }
+            catch (ProRequiredException ex)
+            {
+                _notify.Notify("ESPCon Pro needed", ex.Message, NotifyKind.Info, important: true, onClick: _licence.ShowLicencePage);
             }
             catch (Exception ex)
             {

@@ -52,6 +52,7 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
     private bool _amiiboOnReader;
     private bool _wifi;
     private ControllerColors _colors = ControllerColors.Default;
+    private byte[] _licence = [];
 
     // Runtime state
     private TimeSpan _bootStarted = TimeSpan.FromHours(-1);
@@ -928,6 +929,33 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
             case MessageType.GetColors:
                 SendLocked(MessageType.Colors, f.Seq, Payloads.EncodeColors(_colors));
                 break;
+            case MessageType.SetLicence:
+                if (_options.ChipId is null)
+                {
+                    Ack(f, AckStatus.Unsupported);
+                }
+                else if (f.Payload.Length > ProtocolConstants.LicenceMaxSize)
+                {
+                    Ack(f, AckStatus.BadLength);
+                }
+                else
+                {
+                    _licence = f.Payload.ToArray();
+                    Ack(f, AckStatus.Ok);
+                }
+
+                break;
+            case MessageType.GetLicence:
+                if (_options.ChipId is null)
+                {
+                    Ack(f, AckStatus.Unsupported);
+                }
+                else
+                {
+                    SendLocked(MessageType.Licence, f.Seq, _licence);
+                }
+
+                break;
             default:
                 Ack(f, AckStatus.Unsupported);
                 break;
@@ -962,9 +990,10 @@ public sealed class SimulatedDongle : IAsyncDisposable, IDisposable
         IdfVersion = "v5.5.7",
         BluetoothAddress = _options.BluetoothAddress,
         ControllerType = _type,
-        Capabilities = (DeviceCapabilities)0x7F,
+        Capabilities = (DeviceCapabilities)0x7F | (_options.ChipId is null ? 0 : DeviceCapabilities.Licence),
         MaxPayload = ProtocolConstants.MaxPayload,
         InputTimeoutMs = (int)_options.InputTimeout.TotalMilliseconds,
+        ChipId = _options.ChipId,
     };
 
     private static byte[] ToImage540(byte[] data)

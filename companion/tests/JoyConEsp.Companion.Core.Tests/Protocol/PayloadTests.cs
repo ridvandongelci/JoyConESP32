@@ -61,6 +61,23 @@ public class PayloadTests
     }
 
     [Fact]
+    public void HelloResp_carries_the_chip_id_from_firmware_1_0_4()
+    {
+        DeviceInfo info = SampleInfo() with { ChipId = "24:0A:C4:AA:BB:CC" };
+        byte[] p = Payloads.EncodeHelloResponse(info);
+        Assert.Equal(Payloads.EncodeHelloResponse(SampleInfo()).Length + 6, p.Length);
+        Assert.Equal([0x24, 0x0A, 0xC4, 0xAA, 0xBB, 0xCC], p[^6..]);
+        Assert.Equal(info, Payloads.DecodeHelloResponse(p));
+    }
+
+    [Fact]
+    public void HelloResp_zero_chip_id_means_unknown()
+    {
+        byte[] p = [.. Payloads.EncodeHelloResponse(SampleInfo()), 0, 0, 0, 0, 0, 0];
+        Assert.Null(Payloads.DecodeHelloResponse(p).ChipId);
+    }
+
+    [Fact]
     public void HelloResp_too_short_throws()
     {
         byte[] p = Payloads.EncodeHelloResponse(SampleInfo());

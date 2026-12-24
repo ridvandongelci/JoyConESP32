@@ -103,6 +103,15 @@ public interface IInputEngine : IDisposable
     void PlayMacro(Guid macroId);
 
     void StopAllMacros();
+
+    /// <summary>
+    /// False: macros don't play (macro keys and <see cref="PlayMacro"/> do nothing, and running macros
+    /// stop); <see cref="MacroBlocked"/> is raised instead. Used for the licence. Default true.
+    /// </summary>
+    bool MacrosAllowed { get; set; }
+
+    /// <summary>Raised (on the input thread) when a macro key or <see cref="PlayMacro"/> was ignored because <see cref="MacrosAllowed"/> is false.</summary>
+    event EventHandler? MacroBlocked;
 }
 
 /// <summary>Mapping profiles on disk (%AppData%\ESPCon\profiles). Thread-safe.</summary>

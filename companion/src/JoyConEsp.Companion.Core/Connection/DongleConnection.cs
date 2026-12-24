@@ -305,6 +305,31 @@ public sealed class DongleConnection : IDongleConnection
         return CommandAsync(MessageType.SetColors, Payloads.EncodeColors(colors), ct);
     }
 
+    /// <inheritdoc />
+    public async Task<byte[]> GetLicenceAsync(CancellationToken ct = default)
+    {
+        Frame f = await RequestAsync(MessageType.GetLicence, [], MessageType.Licence, _options.ResponseTimeout, ct).ConfigureAwait(false);
+        if (f.Type == MessageType.Ack)
+        {
+            EnsureAckOk(MessageType.GetLicence, f);
+            throw new DeviceException(DeviceErrorKind.Unknown, "The board answered GET_LICENCE without a licence.");
+        }
+
+        return f.Payload.ToArray();
+    }
+
+    /// <inheritdoc />
+    public Task SetLicenceAsync(byte[] data, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Length > ProtocolConstants.LicenceMaxSize)
+        {
+            throw new ArgumentException($"A licence can be at most {ProtocolConstants.LicenceMaxSize} bytes.", nameof(data));
+        }
+
+        return CommandAsync(MessageType.SetLicence, data, ct);
+    }
+
     /// <summary>Sends PING and returns the board's uptime.</summary>
     public async Task<TimeSpan> PingAsync(CancellationToken ct = default)
     {
@@ -616,6 +641,7 @@ public sealed class DongleConnection : IDongleConnection
         MessageType.FactoryReset => "factory reset",
         MessageType.SetWifi => "Wi-Fi setting",
         MessageType.SetColors or MessageType.GetColors => "colors",
+        MessageType.SetLicence or MessageType.GetLicence => "licence",
         _ => t.ToString(),
     };
 

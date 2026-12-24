@@ -1,5 +1,6 @@
 using JoyConEsp.Companion.Amiibo;
 using JoyConEsp.Companion.Device;
+using JoyConEsp.Companion.Firmware.Licensing;
 using JoyConEsp.Companion.Settings;
 using Microsoft.Extensions.Logging;
 
@@ -15,10 +16,12 @@ public sealed class AmiiboController
     private readonly IDongleManager _dongle;
     private readonly ISettingsStore _settings;
     private readonly ILogger<AmiiboController> _log;
+    private readonly LicenceService _licence;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public AmiiboController(IAmiiboLibrary library, IDongleManager dongle, ISettingsStore settings, ILogger<AmiiboController> log)
+    public AmiiboController(IAmiiboLibrary library, IDongleManager dongle, ISettingsStore settings, LicenceService licence, ILogger<AmiiboController> log)
     {
+        _licence = licence;
         _library = library;
         _dongle = dongle;
         _settings = settings;
@@ -58,6 +61,7 @@ public sealed class AmiiboController
         var entry = (id is Guid g ? _library.Entries.FirstOrDefault(e => e.Id == g) : Selected)
                     ?? throw new UserFacingException("Choose an amiibo first (Amiibo page → Select for auto-tap).");
         var conn = RequireConnection();
+        _licence.Require(LicensedFeature.Amiibo);
 
         await _gate.WaitAsync().ConfigureAwait(false);
         try
@@ -86,6 +90,7 @@ public sealed class AmiiboController
     public async Task LoadAsync(Guid id)
     {
         var conn = RequireConnection();
+        _licence.Require(LicensedFeature.Amiibo);
         byte[] data = await _library.ReadDataAsync(id).ConfigureAwait(false);
         await conn.LoadAmiiboAsync(data, placeOnReader: false).ConfigureAwait(false);
         SetLoaded(id);

@@ -24,12 +24,25 @@ public sealed partial class MacrosViewModel : ObservableObject, IPageViewModel
     private readonly IAppShell _shell;
     private readonly ListenOverlayViewModel _listen;
     private readonly ILogger<MacrosViewModel> _log;
+    private readonly LicenceService _licence;
+
+    /// <summary>True when the connected board has no licence for Macros: shows the Pro banner.</summary>
+    [ObservableProperty] private bool _showProNotice;
+
+    private void RefreshProNotice() =>
+        ShowProNotice = _licence.State != LicenceState.NoBoard && !_licence.Has(Firmware.Licensing.LicensedFeature.Macros);
+
+    [RelayCommand]
+    private void OpenLicence() => _licence.ShowLicencePage();
     private readonly DispatcherTimer _recordTimer;
     private DateTime _recordStarted;
 
     public MacrosViewModel(ProfileManager profiles, ProfileEditSession session, IInputEngine engine, IDialogService dialogs,
-        INotificationService notify, IAppShell shell, ListenOverlayViewModel listen, IUiDispatcher ui, ILogger<MacrosViewModel> log)
+        INotificationService notify, IAppShell shell, ListenOverlayViewModel listen, IUiDispatcher ui, LicenceService licence, ILogger<MacrosViewModel> log)
     {
+        _licence = licence;
+        _licence.Changed += (_, _) => ui.Post(RefreshProNotice);
+        RefreshProNotice();
         _listen = listen;
         _profiles = profiles;
         Session = session;

@@ -9,4 +9,5 @@ publish/
 # Private signing keys never go into git. Only trusted public keys are committed.
 keys/*
 !keys/trusted/
+!keys/licence-trusted/
 !keys/README.md

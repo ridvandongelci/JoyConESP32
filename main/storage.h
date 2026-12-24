@@ -26,5 +26,11 @@ void storage_erase(const char *key);
 bool storage_get_flag(const char *key, bool fallback);
 void storage_set_flag(const char *key, bool on);
 
-/* Erases every JoyConESP setting (factory reset). */
+/* Erases every JoyConESP setting (factory reset). The licence is kept. */
 bool storage_erase_all(void);
+
+/* The app's signed licence for this board (opaque to the firmware). Kept in its own
+ * namespace so a factory reset doesn't remove it. Returns the stored size, 0 if none
+ * or larger than max. len 0 erases it. */
+size_t storage_get_licence(void *buf, size_t max);
+bool storage_set_licence(const void *buf, size_t len);

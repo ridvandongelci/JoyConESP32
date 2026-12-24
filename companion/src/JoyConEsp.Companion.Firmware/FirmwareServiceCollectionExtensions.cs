@@ -1,5 +1,6 @@
 using JoyConEsp.Companion.Device;
 using JoyConEsp.Companion.Firmware.Flashing;
+using JoyConEsp.Companion.Firmware.Licensing;
 using JoyConEsp.Companion.Firmware.Packaging;
 using JoyConEsp.Companion.Firmware.Updates;
 using JoyConEsp.Companion.Settings;
@@ -27,6 +28,9 @@ public static class FirmwareServiceCollectionExtensions
         services.TryAddSingleton(new EspRomFlasherOptions());
         services.TryAddSingleton<IRomTransportFactory, SerialRomTransportFactory>();
         services.TryAddSingleton(sp => TrustedKeys.LoadEmbedded(sp.GetService<ILoggerFactory>()?.CreateLogger<TrustedKeys>()));
+        // Licence keys are separate from firmware keys: a licence key can't sign firmware and the reverse.
+        services.TryAddSingleton(sp => new LicenceVerifier(
+            TrustedKeys.LoadEmbeddedLicenceKeys(sp.GetService<ILoggerFactory>()?.CreateLogger<TrustedKeys>())));
         services.TryAddSingleton(sp => new FirmwarePackageReader(
             sp.GetRequiredService<TrustedKeys>(),
             sp.GetRequiredService<FirmwareOptions>(),

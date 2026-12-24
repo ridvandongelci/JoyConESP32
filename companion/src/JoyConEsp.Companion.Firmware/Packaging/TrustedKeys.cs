@@ -39,20 +39,28 @@ public sealed partial class TrustedKeys
     /// <summary>Number of trusted keys.</summary>
     public int Count => _spkiByKeyId.Count;
 
-    /// <summary>The keys compiled into this assembly. Invalid resources are logged and skipped.</summary>
-    public static TrustedKeys LoadEmbedded(ILogger? logger = null)
+    /// <summary>Resource prefix of the embedded licence keys (<c>companion/keys/licence-trusted/*.pem</c>).</summary>
+    public const string LicenceResourcePrefix = "licence-keys/";
+
+    /// <summary>The firmware keys compiled into this assembly. Invalid resources are logged and skipped.</summary>
+    public static TrustedKeys LoadEmbedded(ILogger? logger = null) => LoadEmbedded(ResourcePrefix, "firmware", logger);
+
+    /// <summary>The licence keys compiled into this assembly (docs/LICENSING.md).</summary>
+    public static TrustedKeys LoadEmbeddedLicenceKeys(ILogger? logger = null) => LoadEmbedded(LicenceResourcePrefix, "licence", logger);
+
+    private static TrustedKeys LoadEmbedded(string prefix, string purpose, ILogger? logger)
     {
         logger ??= NullLogger.Instance;
         var keys = new TrustedKeys();
         var asm = typeof(TrustedKeys).Assembly;
-        foreach (var name in asm.GetManifestResourceNames().Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        foreach (var name in asm.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
         {
             try
             {
                 using var stream = asm.GetManifestResourceStream(name)!;
                 using var reader = new StreamReader(stream);
                 var id = keys.Add(reader.ReadToEnd());
-                logger.LogDebug("Trusted firmware key {KeyId} ({Resource})", id, name[ResourcePrefix.Length..]);
+                logger.LogDebug("Trusted {Purpose} key {KeyId} ({Resource})", purpose, id, name[prefix.Length..]);
             }
             catch (Exception ex) when (ex is ArgumentException or CryptographicException or IOException)
             {
@@ -62,7 +70,7 @@ public sealed partial class TrustedKeys
 
         if (keys.Count == 0)
         {
-            logger.LogWarning("No trusted firmware keys are embedded in this build; signed firmware can't be verified");
+            logger.LogWarning("No trusted {Purpose} keys are embedded in this build; {Purpose} signatures can't be verified", purpose, purpose);
         }
 
         return keys;

@@ -2,13 +2,14 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using JoyConEsp.Companion.Firmware;
+using JoyConEsp.Companion.Firmware.Licensing;
 using JoyConEsp.Companion.Firmware.Packaging;
 using JoyConEsp.Companion.Firmware.Updates;
 
 namespace JoyConEsp.SignTool;
 
 /// <summary>
-/// The SignTool command line: <c>keygen</c>, <c>pack</c>, <c>feed</c>, <c>verify</c>, <c>keyid</c>.
+/// The SignTool command line: <c>keygen</c>, <c>pack</c>, <c>feed</c>, <c>verify</c>, <c>keyid</c>, <c>licence</c>.
 /// Exit codes: 0 success, 1 usage error, 2 failure (verification failed, file problems).
 /// </summary>
 public static class SignToolCli
@@ -50,6 +51,15 @@ public static class SignToolCli
           SignTool keyid <key.pem>
               Prints the key id of a public or private key.
 
+          SignTool licence issue --key <licence private.pem> --board <AA:BB:CC:DD:EE:FF> --out <file.lic|dir>
+                        [--edition pro] [--expires yyyy-mm-dd] [--id <licence id>]
+              Issues a signed licence for one board (docs/LICENSING.md). The board id is the chip id
+              the app shows on the Licence page. Use a licence key, never the firmware key.
+
+          SignTool licence verify <file.lic> [--board <id>] [--trusted <dir>]
+              Checks a licence against the trusted licence keys (default: companion/keys/licence-trusted,
+              else the keys built into this tool) and prints it.
+
         Exit codes: 0 success, 1 usage error, 2 failure.
         """;
 
@@ -82,6 +92,7 @@ public static class SignToolCli
                 "feed" => Feed(parsed, stdout),
                 "verify" => Verify(parsed, stdout, stderr),
                 "keyid" => KeyId(parsed, stdout),
+                "licence" or "license" => Licence(parsed, stdout),
                 _ => throw new UsageException($"Unknown command '{args[0]}'."),
             };
         }
@@ -397,6 +408,129 @@ public static class SignToolCli
         using var key = TrustedKeys.ImportPem(File.ReadAllText(a.Positional[0]));
         o.WriteLine(TrustedKeys.ComputeKeyId(key));
         return ExitOk;
+    }
+
+    private static int Licence(Args a, TextWriter o)
+    {
+        string sub = a.Positional.Count > 0 ? a.Positional[0] : throw new UsageException("licence needs 'issue' or 'verify'.");
+        return sub switch
+        {
+            "issue" => LicenceIssue(a, o),
+            "verify" => LicenceVerify(a, o),
+            _ => throw new UsageException($"Unknown licence command '{sub}'. Use 'issue' or 'verify'."),
+        };
+    }
+
+    private static int LicenceIssue(Args a, TextWriter o)
+    {
+        a.AllowOnly("key", "board", "out", "edition", "expires", "id", "force");
+        if (a.Positional.Count != 1)
+        {
+            throw new UsageException($"Unexpected argument '{a.Positional[1]}'.");
+        }
+
+        if (!Licences.TryNormalizeBoardId(a.Required("board"), out var board))
+        {
+            throw new UsageException("--board must be the board's chip id, such as AA:BB:CC:DD:EE:FF (12 hex digits).");
+        }
+
+        var edition = a.Get("edition") ?? LicenceDocument.ProEdition;
+        if (edition != LicenceDocument.ProEdition)
+        {
+            throw new UsageException($"--edition '{edition}' isn't known; the app knows '{LicenceDocument.ProEdition}'.");
+        }
+
+        DateTimeOffset? expires = null;
+        if (a.Get("expires") is { } exp)
+        {
+            if (!DateTime.TryParseExact(exp, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                throw new UsageException("--expires must be a date such as 2027-12-31.");
+            }
+
+            // The end of that day, UTC.
+            expires = new DateTimeOffset(day.Date.AddDays(1).AddSeconds(-1), TimeSpan.Zero);
+        }
+
+        var issued = Now();
+        if (expires <= issued)
+        {
+            throw new UsageException("--expires is in the past.");
+        }
+
+        var id = a.Get("id") ?? Licences.NewId(issued);
+        if (id.Length is 0 or > 64 || id.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')))
+        {
+            throw new UsageException("--id may only hold letters, digits, '-', '_' and '.', up to 64 characters.");
+        }
+
+        var doc = new LicenceDocument { Id = id, Edition = edition, BoardId = board, Issued = issued, Expires = expires };
+        using var key = LoadPrivateKey(a.Required("key"));
+        var envelope = Licences.Issue(doc, key);
+
+        var outPath = Path.GetFullPath(a.Required("out"));
+        if (Directory.Exists(outPath))
+        {
+            outPath = Path.Combine(outPath, Licences.FileNameFor(board) + ".lic");
+        }
+
+        if (File.Exists(outPath) && !a.Has("force"))
+        {
+            throw new InvalidOperationException($"{outPath} exists; pass --force to overwrite it.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+        WriteAtomic(outPath, envelope);
+        o.WriteLine($"Issued licence {id} ({edition}) for board {board}{(expires is { } e ? $", expires {e:u}" : "")}");
+        o.WriteLine($"  signed by {TrustedKeys.ComputeKeyId(key)}, {envelope.Length} bytes");
+        o.WriteLine($"  {outPath}");
+        return ExitOk;
+    }
+
+    private static int LicenceVerify(Args a, TextWriter o)
+    {
+        a.AllowOnly("board", "trusted");
+        if (a.Positional.Count != 2)
+        {
+            throw new UsageException("licence verify takes exactly one file.");
+        }
+
+        var path = Path.GetFullPath(a.Positional[1]);
+        var (keys, source) = LoadTrustedLicenceKeys(a.Get("trusted"));
+        o.WriteLine($"Trusted licence keys ({source}): {(keys.Count == 0 ? "none" : string.Join(", ", keys.KeyIds))}");
+
+        var bytes = File.ReadAllBytes(path);
+        var check = new LicenceVerifier(keys).Check(bytes, a.Get("board"), DateTimeOffset.UtcNow);
+        if (check.Document is { } d)
+        {
+            o.WriteLine($"  licence {d.Id}, edition {d.Edition}, board {d.BoardId}, issued {d.Issued:u}, {(d.Expires is { } e ? $"expires {e:u}" : "never expires")}");
+            o.WriteLine($"  unlocks: {string.Join(", ", d.Features)}");
+        }
+
+        if (!check.IsValid)
+        {
+            o.WriteLine($"INVALID ({check.Status}): {check.Message}");
+            return ExitFailed;
+        }
+
+        o.WriteLine($"VALID licence {path}");
+        return ExitOk;
+    }
+
+    private static (TrustedKeys Keys, string Source) LoadTrustedLicenceKeys(string? dir)
+    {
+        if (dir is not null)
+        {
+            return (TrustedKeys.FromDirectory(dir), Path.GetFullPath(dir));
+        }
+
+        if (FindCompanionRoot() is { } root && Directory.Exists(Path.Combine(root, "keys", "licence-trusted")))
+        {
+            var d = Path.Combine(root, "keys", "licence-trusted");
+            return (TrustedKeys.FromDirectory(d), d);
+        }
+
+        return (TrustedKeys.LoadEmbeddedLicenceKeys(), "built in");
     }
 
     private static void PrintPackage(TextWriter o, FirmwarePackage p, bool? trusted)

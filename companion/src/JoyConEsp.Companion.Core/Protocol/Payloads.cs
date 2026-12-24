@@ -56,7 +56,7 @@ public static class Payloads
     public static byte[] EncodeHelloResponse(DeviceInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
-        return new WireWriter(48)
+        var w = new WireWriter(54)
             .U8(info.ProtocolVersion)
             .Str8(info.FirmwareVersion)
             .Str8(info.BuildId)
@@ -65,8 +65,13 @@ public static class Payloads
             .U8((byte)info.ControllerType)
             .U32((uint)info.Capabilities)
             .U16((ushort)Math.Clamp(info.MaxPayload, 0, ushort.MaxValue))
-            .U16((ushort)Math.Clamp(info.InputTimeoutMs, 0, ushort.MaxValue))
-            .ToArray();
+            .U16((ushort)Math.Clamp(info.InputTimeoutMs, 0, ushort.MaxValue));
+        if (info.ChipId is { Length: > 0 } chip)
+        {
+            w.Bytes(ParseAddress(chip));
+        }
+
+        return w.ToArray();
     }
 
     /// <summary>Reads only the first byte of HELLO_RESP (proto), which every version keeps.</summary>
@@ -86,6 +91,17 @@ public static class Payloads
         uint caps = r.U32();
         ushort maxPayload = r.U16();
         ushort inputTimeout = r.U16();
+        string? chipId = null;
+        if (r.Remaining >= 6)
+        {
+            // Firmware 1.0.4+: the factory MAC. All zeros means the firmware couldn't read it.
+            ReadOnlySpan<byte> chip = r.Bytes(6);
+            if (chip.IndexOfAnyExcept((byte)0) >= 0)
+            {
+                chipId = FormatAddress(chip);
+            }
+        }
+
         return new DeviceInfo
         {
             ProtocolVersion = proto,
@@ -97,6 +113,7 @@ public static class Payloads
             Capabilities = (DeviceCapabilities)caps,
             MaxPayload = maxPayload,
             InputTimeoutMs = inputTimeout,
+            ChipId = chipId,
         };
     }
 

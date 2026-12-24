@@ -31,7 +31,8 @@ public sealed class DongleConnectionTests : IAsyncLifetime
         Assert.Equal(SimulatedDevice.PortName, conn.PortName);
         Assert.Equal("02:4A:43:45:53:50", conn.Info.BluetoothAddress);
         Assert.Equal(1, conn.Info.ProtocolVersion);
-        Assert.Equal((DeviceCapabilities)0x7F, conn.Info.Capabilities);
+        Assert.Equal((DeviceCapabilities)0xFF, conn.Info.Capabilities);
+        Assert.Equal("02:4A:43:45:53:4E", conn.Info.ChipId);
         Assert.Equal(ControllerType.Pro, conn.Info.ControllerType);
         Assert.Equal(500, conn.Info.InputTimeoutMs);
         Assert.NotNull(conn.LastStatus);
@@ -51,6 +52,38 @@ public sealed class DongleConnectionTests : IAsyncLifetime
         Assert.Equal(1, connected.PlayerNumber);
         Assert.Equal(0x30, connected.InputMode);
         Assert.True(connected.Has(DeviceStatusFlags.Paired));
+    }
+
+    [Fact]
+    public async Task Licence_is_stored_on_the_board_and_erased()
+    {
+        await using DongleConnection conn = await ConnectAsync();
+        Assert.Empty(await conn.GetLicenceAsync());
+
+        byte[] lic = System.Text.Encoding.UTF8.GetBytes("{\"licence\":\"x\"}");
+        await conn.SetLicenceAsync(lic);
+        Assert.Equal(lic, await conn.GetLicenceAsync());
+
+        await conn.SetLicenceAsync([]);
+        Assert.Empty(await conn.GetLicenceAsync());
+    }
+
+    [Fact]
+    public async Task Licence_larger_than_1024_bytes_is_refused_before_sending()
+    {
+        await using DongleConnection conn = await ConnectAsync();
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => conn.SetLicenceAsync(new byte[ProtocolConstants.LicenceMaxSize + 1]));
+    }
+
+    [Fact]
+    public async Task Old_firmware_has_no_chip_id_and_refuses_licences()
+    {
+        await _sim.DisposeAsync();
+        _sim = new SimulatedDongle(TestUtil.FastSim(o => o with { ChipId = null }));
+        await using DongleConnection conn = await ConnectAsync();
+        Assert.Null(conn.Info.ChipId);
+        Assert.False(conn.Info.Capabilities.HasFlag(DeviceCapabilities.Licence));
+        await Assert.ThrowsAsync<DeviceException>(() => conn.GetLicenceAsync());
     }
 
     [Fact]

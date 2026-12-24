@@ -97,6 +97,12 @@ public sealed class MappingEvaluator
     /// <summary>Actions whose binding went down during the last <see cref="Evaluate"/> (no StickModifier).</summary>
     public IReadOnlyList<EngineAction> TriggeredActions => _actions;
 
+    /// <summary>False: macro bindings don't start macros (the licence). Set on the tick thread.</summary>
+    public bool MacrosAllowed { get; set; } = true;
+
+    /// <summary>True when, during the last <see cref="Evaluate"/>, a macro key was pressed while <see cref="MacrosAllowed"/> was false.</summary>
+    public bool MacroBlocked { get; private set; }
+
     /// <summary>True while a StickModifier binding is held (as of the last evaluation).</summary>
     public bool StickModifierActive { get; private set; }
 
@@ -176,6 +182,7 @@ public sealed class MappingEvaluator
     /// <param name="now">Current time (monotonic).</param>
     public ControllerInput Evaluate(InputSnapshot snapshot, TimeSpan now)
     {
+        MacroBlocked = false;
         ArgumentNullException.ThrowIfNull(snapshot);
         _actions.Clear();
         double dtMs = _lastNow is { } last ? Math.Clamp((now - last).TotalMilliseconds, 0, 100) : NominalTickMs;
@@ -240,7 +247,11 @@ public sealed class MappingEvaluator
                     if (active) stickBits |= b.StickBit;
                     break;
                 case TargetKind.Macro:
-                    if (b.MacroIndex >= 0) _macros.OnTrigger(b.MacroIndex, pressed, released, now);
+                    if (b.MacroIndex >= 0)
+                    {
+                        if (MacrosAllowed) _macros.OnTrigger(b.MacroIndex, pressed, released, now);
+                        else if (pressed) MacroBlocked = true;
+                    }
                     break;
                 case TargetKind.Action:
                     if (b.Action == EngineAction.StickModifier)

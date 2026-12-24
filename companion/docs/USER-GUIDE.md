@@ -116,6 +116,8 @@ Set a repeat count; 0 means until stopped. **Test on the Switch** plays the macr
 key…** and press the key, mouse button or gamepad button that should play it; the keys it plays on are shown
 under the button. Change or remove them on the Controls page, under **Shortcuts and macros**.
 
+Playing macros on the Switch needs [ESPCon Pro](#espcon-pro). Recording and editing them is free.
+
 ## Amiibo
 
 Import your amiibo dumps on the **Amiibo** page: drop `.bin` files onto the page, or click **Import**. The app
@@ -128,6 +130,21 @@ needs encrypted 540-byte NTAG215 dumps of figures you own, as made by common ami
 - If a game saves data to the amiibo, the app keeps it in your library, along with the last 5 versions as
   backups.
 - The amiibo reader is part of the Pro Controller and the right Joy-Con.
+- Tapping amiibo needs [ESPCon Pro](#espcon-pro). Importing and organising the library is free.
+
+## ESPCon Pro
+
+ESPCon is free. ESPCon Pro adds **playing macros** and **tapping amiibo**. A licence belongs to one board
+and is stored on it, so the board stays Pro on any PC. It needs board firmware 1.0.4 or newer.
+
+- **Activate:** connect the board, open **Licence**, enter the key from your purchase email and click
+  **Activate**. One key works on as many boards as you bought; activating the same board again is free.
+- **Licence file:** if you were sent a `.lic` file, click **Import…**. A file only works on the board it
+  was made for.
+- **Moving to another board:** click **Remove…** on the old board first. That frees the activation for
+  the new one.
+- The app keeps a copy of each licence in `%APPDATA%\ESPCon\licences` and puts it back on the board if
+  the board was erased.
 
 ## Device page
 

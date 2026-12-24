@@ -46,6 +46,9 @@ public sealed record SimulatedDongleOptions
     /// <summary>The board's Bluetooth address.</summary>
     public string BluetoothAddress { get; init; } = "02:4A:43:45:53:50";
 
+    /// <summary>The chip's factory MAC (HELLO_RESP chip id), or null to leave it out like firmware before 1.0.4.</summary>
+    public string? ChipId { get; init; } = "02:4A:43:45:53:4E";
+
     /// <summary>Reported firmware version.</summary>
     public string FirmwareVersion { get; init; } = "1.0.0";
 

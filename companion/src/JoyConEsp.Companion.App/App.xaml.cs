@@ -83,6 +83,7 @@ public partial class App : Application
         dongle.AutoReconnect = settings.AutoConnect;
         sp.GetRequiredService<DeviceLogBuffer>();
         sp.GetRequiredService<AmiiboController>();
+        sp.GetRequiredService<LicenceService>();
         sp.GetRequiredService<FirmwareUpdateState>();
         try
         {

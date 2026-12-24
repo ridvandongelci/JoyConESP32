@@ -25,10 +25,23 @@ public sealed partial class AmiiboViewModel : ObservableObject, IPageViewModel
     private readonly INotificationService _notify;
     private readonly IUiDispatcher _ui;
     private readonly ILogger<AmiiboViewModel> _log;
+    private readonly LicenceService _licence;
+
+    /// <summary>True when the connected board has no licence for Amiibo: shows the Pro banner.</summary>
+    [ObservableProperty] private bool _showProNotice;
+
+    private void RefreshProNotice() =>
+        ShowProNotice = _licence.State != LicenceState.NoBoard && !_licence.Has(Firmware.Licensing.LicensedFeature.Amiibo);
+
+    [RelayCommand]
+    private void OpenLicence() => _licence.ShowLicencePage();
 
     public AmiiboViewModel(IAmiiboLibrary library, AmiiboController controller, ISettingsStore settings, AppStatus status,
-        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, ILogger<AmiiboViewModel> log)
+        IDialogService dialogs, INotificationService notify, IUiDispatcher ui, LicenceService licence, ILogger<AmiiboViewModel> log)
     {
+        _licence = licence;
+        _licence.Changed += (_, _) => ui.Post(RefreshProNotice);
+        RefreshProNotice();
         _library = library;
         _controller = controller;
         _settings = settings;

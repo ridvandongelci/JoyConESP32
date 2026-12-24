@@ -23,6 +23,14 @@
             <StackPanel>
                 <TextBlock Text="Amiibo" Style="{StaticResource PageTitle}" />
                 <TextBlock Text="Your amiibo library. Tap one onto the board, then use it in a game as if you held the figure to the controller." Style="{StaticResource PageSubtitle}" TextWrapping="Wrap" />
+            <Border Style="{StaticResource BannerInfo}" Margin="0,12,0,0" Visibility="{Binding ShowProNotice, Converter={StaticResource VisibleWhen}}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Symbol="LockClosed24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Body}" VerticalAlignment="Center" TextWrapping="Wrap" Text="Tapping amiibo onto the board needs ESPCon Pro. You can still import and organise your library." />
+                    <ui:Button Grid.Column="2" Content="Enter licence key" Icon="{ui:SymbolIcon Key24}" Margin="12,0,0,0" Command="{Binding OpenLicenceCommand}" />
+                </Grid>
+            </Border>
             </StackPanel>
         </Grid>
 

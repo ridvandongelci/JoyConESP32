@@ -123,6 +123,8 @@ public static class HelpText
     public static string ForException(Exception ex) => ex switch
     {
         UserFacingException u => u.Message,
+        ProRequiredException p => p.Message,
+        Firmware.Licensing.LicenceServerException l => l.Message,
         DeviceException d when d.Kind == DeviceErrorKind.Rejected && d.AckStatus == 4 => "There's nothing to act on (for example, no amiibo is loaded on the board).",
         DeviceException d when d.Kind == DeviceErrorKind.Rejected && d.AckStatus == 2 => "The board rejected the data (for example a decrypted amiibo dump).",
         DeviceException d when d.Kind == DeviceErrorKind.Rejected && d.AckStatus == 5 => "Your board's firmware doesn't support this. Update the firmware.",

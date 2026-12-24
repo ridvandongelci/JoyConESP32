@@ -24,5 +24,7 @@
   <ItemGroup>
     <!-- Every trusted public key is compiled into the app (docs/FIRMWARE-PACKAGE.md, "Keys"). -->
     <EmbeddedResource Include="..\..\keys\trusted\*.pem" LogicalName="trusted-keys/%(Filename)%(Extension)" />
+    <!-- Keys that sign licences (docs/LICENSING.md). Kept apart from the firmware keys. -->
+    <EmbeddedResource Include="..\..\keys\licence-trusted\*.pem" LogicalName="licence-keys/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

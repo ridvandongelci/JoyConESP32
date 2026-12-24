@@ -44,6 +44,10 @@ public static class ServiceRegistration
         services.AddSingleton(sp => new ProfileEditSession(
             sp.GetRequiredService<ProfileManager>(), sp.GetRequiredService<IProfileStore>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ProfileEditSession>>()));
+        services.AddSingleton(sp => new JoyConEsp.Companion.Firmware.Licensing.LicenceServerClient(
+            appVersion: AppInfo.Version,
+            logger: sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<JoyConEsp.Companion.Firmware.Licensing.LicenceServerClient>>()));
+        services.AddSingleton<LicenceService>();
         services.AddSingleton<AmiiboController>();
         services.AddSingleton<DeviceLogBuffer>();
         services.AddSingleton<DiagnosticsService>();
@@ -74,6 +78,7 @@ public static class ServiceRegistration
         services.AddSingleton<AmiiboViewModel>();
         services.AddSingleton<DeviceViewModel>();
         services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<LicenceViewModel>();
         services.AddSingleton<AboutViewModel>();
 
         // Views (pages are resolved by the NavigationView through the service provider)
@@ -84,6 +89,7 @@ public static class ServiceRegistration
         services.AddSingleton<AmiiboPage>();
         services.AddSingleton<DevicePage>();
         services.AddSingleton<SettingsPage>();
+        services.AddSingleton<LicencePage>();
         services.AddSingleton<AboutPage>();
 
         return services;

@@ -112,6 +112,12 @@ public interface IDongleConnection : IAsyncDisposable
     Task SetWifiEnabledAsync(bool enabled, CancellationToken ct = default);
     Task<ControllerColors> GetColorsAsync(CancellationToken ct = default);
     Task SetColorsAsync(ControllerColors colors, CancellationToken ct = default);
+
+    /// <summary>The licence blob stored on the board (empty when none). Needs <see cref="DeviceCapabilities.Licence"/>.</summary>
+    Task<byte[]> GetLicenceAsync(CancellationToken ct = default);
+
+    /// <summary>Stores a licence blob on the board (at most 1024 bytes; empty erases it). Needs <see cref="DeviceCapabilities.Licence"/>.</summary>
+    Task SetLicenceAsync(byte[] data, CancellationToken ct = default);
 }
 
 public enum DongleState

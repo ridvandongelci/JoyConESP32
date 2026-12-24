@@ -88,6 +88,8 @@ The firmware boots in **text mode**: the human console (`help`, `press a`, …) 
 | 0x35 | SET_COLORS | `flags:u8` (bit0 = custom, 0 = defaults), `body:u32`, `buttons:u32`, `left_grip:u32`, `right_grip:u32` (0x00RRGGBB) | `ACK` (UNSUPPORTED if not built in); takes effect at the next connection |
 | 0x36 | GET_COLORS | empty | `COLORS` |
 | 0x37 | SET_LINK | `on:u8` (0 = disconnect and stay off, 1 = connect again) | `ACK`; not saved: a restart connects again. `PAIR` also turns the link on. Firmware 1.0.2+ (capability bit6) |
+| 0x38 | SET_LICENCE | `data:u8[0..1024]`: the licence envelope JSON (docs/LICENSING.md); empty erases it | `ACK` (BAD_LENGTH over 1024, INTERNAL if flash fails). Kept by `FACTORY_RESET`. Firmware 1.0.4+ (capability bit7) |
+| 0x39 | GET_LICENCE | empty | `LICENCE`. Firmware 1.0.4+ (capability bit7) |
 
 ### SET_INPUT payload (17, 23 or 29 bytes)
 
@@ -146,6 +148,7 @@ Bits 14, 15 and 24–31 are reserved; send them as 0.
 | 0x9F | LOG | `level:u8` (1 E, 2 W, 3 I, 4 D, 5 V), `text:u8[0..256]` (UTF-8, no trailing newline, ANSI colour codes stripped). The text is the whole formatted log line, for example `I (1234) bt_hid: connected to …` |
 | 0xA3 | AMIIBO_DATA | `data:u8[540]` |
 | 0xB6 | COLORS | same layout as the `SET_COLORS` payload |
+| 0xB9 | LICENCE | `data:u8[0..1024]`: the stored licence, as `SET_LICENCE` wrote it; empty when there is none |
 
 ### HELLO_RESP
 
@@ -157,9 +160,13 @@ idf_version:str8         e.g. "v5.5.7"
 bt_addr:u8[6]            the board's Bluetooth address, most significant byte first
 controller_type:u8       1 = Joy-Con L, 2 = Joy-Con R, 3 = Pro
 capabilities:u32         bit0 amiibo, bit1 motion input, bit2 Wi-Fi, bit3 custom colors,
-                         bit4 amiibo read-back, bit5 factory reset, bit6 SET_LINK (disconnect/connect)
+                         bit4 amiibo read-back, bit5 factory reset, bit6 SET_LINK (disconnect/connect),
+                         bit7 licence storage (SET_LICENCE / GET_LICENCE)
 max_payload:u16          1200
 input_timeout_ms:u16     500
+chip_id:u8[6]            firmware 1.0.4+: the factory MAC from eFuse (esp_efuse_mac_get_default),
+                         most significant byte first. Unlike bt_addr it doesn't change with the
+                         controller type, so it identifies the board. All zeros: couldn't be read.
 ```
 
 The host must ignore extra bytes after these fields, so later versions can add to the end.

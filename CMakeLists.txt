@@ -17,6 +17,6 @@ idf_build_set_property(COMPILE_OPTIONS "-DBTA_DM_PM_SNIFF_HD_IDLE_IDX=BTA_DM_PM_
 
 # Semantic version in the app description; the companion app reads it from
 # HELLO_RESP to offer firmware updates.
-set(PROJECT_VER "1.0.3")
+set(PROJECT_VER "1.0.4")
 
 project(joycon_esp)

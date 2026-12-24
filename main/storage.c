@@ -7,6 +7,8 @@
 
 static const char *TAG = "storage";
 static const char *NS = "joycon";
+static const char *LICENCE_NS = "espcon_lic"; /* not touched by storage_erase_all() */
+static const char *LICENCE_KEY = "licence";
 
 void storage_init(void)
 {
@@ -100,6 +102,41 @@ void storage_set_flag(const char *key, bool on)
 {
     uint8_t v = on ? 1 : 0;
     storage_set_blob(key, &v, 1);
+}
+
+size_t storage_get_licence(void *buf, size_t max)
+{
+    nvs_handle_t h;
+    if (nvs_open(LICENCE_NS, NVS_READONLY, &h) != ESP_OK) {
+        return 0;
+    }
+    size_t len = 0;
+    if (nvs_get_blob(h, LICENCE_KEY, NULL, &len) != ESP_OK || len > max ||
+        nvs_get_blob(h, LICENCE_KEY, buf, &len) != ESP_OK) {
+        len = 0;
+    }
+    nvs_close(h);
+    return len;
+}
+
+bool storage_set_licence(const void *buf, size_t len)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(LICENCE_NS, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = len == 0 ? nvs_erase_key(h, LICENCE_KEY) : nvs_set_blob(h, LICENCE_KEY, buf, len);
+        if (err == ESP_ERR_NVS_NOT_FOUND) {
+            err = ESP_OK; /* erasing a licence that isn't there */
+        }
+        if (err == ESP_OK) {
+            err = nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "saving the licence failed: %s", esp_err_to_name(err));
+    }
+    return err == ESP_OK;
 }
 
 bool storage_erase_all(void)

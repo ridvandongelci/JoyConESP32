@@ -95,6 +95,24 @@ public sealed class InputEngine : IInputEngine
     public event EventHandler<EngineAction>? ActionTriggered;
 
     /// <inheritdoc />
+    public event EventHandler? MacroBlocked;
+
+    private volatile bool _macrosAllowed = true;
+
+    /// <inheritdoc />
+    public bool MacrosAllowed
+    {
+        get => _macrosAllowed;
+        set
+        {
+            if (_macrosAllowed == value) return;
+            _macrosAllowed = value;
+            if (!value) StopAllMacros();
+            _log.LogInformation("Macros {State}.", value ? "allowed" : "not allowed");
+        }
+    }
+
+    /// <inheritdoc />
     public event EventHandler? GamepadsChanged;
 
     /// <inheritdoc />
@@ -383,8 +401,16 @@ public sealed class InputEngine : IInputEngine
         }
         if (Interlocked.Exchange(ref _pendingRelease, 0) != 0) _evaluator.ReleaseAll();
         if (Interlocked.Exchange(ref _pendingStopMacros, 0) != 0) _evaluator.Macros.StopAll();
+        _evaluator.MacrosAllowed = _macrosAllowed;
+        bool macroBlocked = false;
         while (_playRequests.TryDequeue(out var macroId))
         {
+            if (!_macrosAllowed)
+            {
+                macroBlocked = true;
+                continue;
+            }
+
             int index = _evaluator.Macros.IndexOf(macroId);
             if (index >= 0) _evaluator.Macros.PlayOnce(index, now);
             else _log.LogWarning("PlayMacro: the active profile has no macro {Id}.", macroId);
@@ -427,6 +453,17 @@ public sealed class InputEngine : IInputEngine
         Volatile.Write(ref _padHeld, held);
 
         var output = _evaluator.Evaluate(_snapshot, now);
+        if (macroBlocked || _evaluator.MacroBlocked)
+        {
+            try
+            {
+                MacroBlocked?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "A MacroBlocked handler threw.");
+            }
+        }
 
         // Actions.
         var actions = _evaluator.TriggeredActions;

@@ -91,6 +91,9 @@ public enum DeviceCapabilities : uint
 
     /// <summary>Can disconnect from the Switch and stay off until asked to connect (SET_LINK, firmware 1.0.2).</summary>
     LinkControl = 1u << 6,
+
+    /// <summary>Stores a licence (SET_LICENCE / GET_LICENCE) and reports its chip id in HELLO_RESP (firmware 1.0.4).</summary>
+    Licence = 1u << 7,
 }
 
 /// <summary>HELLO_RESP contents.</summary>
@@ -111,6 +114,12 @@ public sealed record DeviceInfo
     public required DeviceCapabilities Capabilities { get; init; }
     public required int MaxPayload { get; init; }
     public required int InputTimeoutMs { get; init; }
+
+    /// <summary>
+    /// The chip's factory MAC, "AA:BB:CC:DD:EE:FF": stable for the board, unlike
+    /// <see cref="BluetoothAddress"/>, which changes with the controller type. Null before firmware 1.0.4.
+    /// </summary>
+    public string? ChipId { get; init; }
 }
 
 public enum BluetoothState : byte

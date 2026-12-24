@@ -11,6 +11,7 @@ public enum AppPage
     Amiibo,
     Device,
     Settings,
+    Licence,
     About,
 }
 

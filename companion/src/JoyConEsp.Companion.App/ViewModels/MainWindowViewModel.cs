@@ -11,6 +11,7 @@ namespace JoyConEsp.Companion.App.ViewModels;
 public sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly AmiiboController _amiibo;
+    private readonly LicenceService _licence;
     private readonly ISettingsStore _settings;
     private readonly IAppUpdateService _updates;
     private readonly INotificationService _notify;
@@ -18,13 +19,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IUiDispatcher _ui;
 
     public MainWindowViewModel(AppStatus status, ListenOverlayViewModel listen, StickSetupViewModel stickSetup, ButtonSetupViewModel buttonSetup, AmiiboController amiibo, ControllerPipeline pipeline,
-        ISettingsStore settings, IAppUpdateService updates, INotificationService notify, IAppShell shell, IUiDispatcher ui)
+        LicenceService licence, ISettingsStore settings, IAppUpdateService updates, INotificationService notify, IAppShell shell, IUiDispatcher ui)
     {
         Status = status;
         Listen = listen;
         StickSetup = stickSetup;
         ButtonSetup = buttonSetup;
         _amiibo = amiibo;
+        _licence = licence;
         _settings = settings;
         _updates = updates;
         _notify = notify;
@@ -37,6 +39,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             UpdateScanPrompt();
         });
         _amiibo.Changed += (_, _) => _ui.Post(UpdateScanPrompt);
+        _licence.Changed += (_, _) => _ui.Post(UpdateScanPrompt);
         _settings.Saved += (_, _) => _ui.Post(UpdateScanPrompt);
         Status.PropertyChanged += (_, e) =>
         {
@@ -58,17 +61,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isScanPromptVisible;
     [ObservableProperty] private string _scanPromptText = "";
     [ObservableProperty] private bool _canTapSelected;
+    [ObservableProperty] private bool _scanNeedsPro;
     [ObservableProperty] private bool _scanDismissed;
 
     private void UpdateScanPrompt()
     {
         var selected = _amiibo.Selected;
-        bool auto = _settings.Current.AutoTapAmiibo && selected is not null;
+        bool licensed = _licence.Has(Firmware.Licensing.LicensedFeature.Amiibo);
+        bool auto = _settings.Current.AutoTapAmiibo && selected is not null && licensed;
         IsScanPromptVisible = Status.GameScanning && !Status.AmiiboOnReader && !auto && !ScanDismissed && !ShowOnboarding;
-        CanTapSelected = selected is not null;
-        ScanPromptText = selected is null
-            ? "A game is asking for an amiibo. Choose one from your library to tap it."
-            : $"A game is asking for an amiibo. Tap {selected.Name}?";
+        ScanNeedsPro = !licensed;
+        CanTapSelected = selected is not null && licensed;
+        ScanPromptText = !licensed
+            ? "A game is asking for an amiibo. Tapping amiibo needs ESPCon Pro."
+            : selected is null
+                ? "A game is asking for an amiibo. Choose one from your library to tap it."
+                : $"A game is asking for an amiibo. Tap {selected.Name}?";
     }
 
     [RelayCommand]
@@ -87,6 +95,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenAmiibo() => _shell.Navigate(AppPage.Amiibo);
+
+    [RelayCommand]
+    private void OpenLicence() => _shell.Navigate(AppPage.Licence);
 
     [RelayCommand]
     private void DismissScanPrompt()

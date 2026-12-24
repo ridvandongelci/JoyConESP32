@@ -1,0 +1,94 @@
+<pages:PageBase x:Class="JoyConEsp.Companion.App.Views.Pages.LicencePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:pages="clr-namespace:JoyConEsp.Companion.App.Views.Pages"
+                xmlns:vm="clr-namespace:JoyConEsp.Companion.App.ViewModels"
+                mc:Ignorable="d"
+                d:DataContext="{d:DesignInstance Type=vm:LicenceViewModel}"
+                d:DesignWidth="900" d:DesignHeight="800"
+                Title="Licence">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+        <TextBlock Text="Licence" Style="{StaticResource PageTitle}" />
+        <TextBlock Style="{StaticResource PageSubtitle}" TextWrapping="Wrap"
+                   Text="ESPCon is free to use. ESPCon Pro adds macros and amiibo. A licence belongs to one board and is stored on it, so it works on any PC you plug the board into." />
+
+        <!-- ===== Status ===== -->
+        <Border Style="{StaticResource Surface}" Padding="20">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                <Grid Margin="0,0,16,0" VerticalAlignment="Top">
+                    <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="32" Foreground="{StaticResource StatusOkBrush}"
+                                   Visibility="{Binding IsPro, Converter={StaticResource VisibleWhen}}" />
+                    <ui:SymbolIcon Symbol="LockClosed24" FontSize="32"
+                                   Visibility="{Binding IsPro, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                </Grid>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding StatusTitle}" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" AutomationProperties.Name="Licence status" />
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding BoardText}" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                               Visibility="{Binding BoardText, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Text="{Binding LicenceText}" Style="{StaticResource Caption}" Margin="0,2,0,0"
+                               Visibility="{Binding LicenceText, Converter={StaticResource VisibleWhen}}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===== Activate ===== -->
+        <TextBlock Text="Activate a licence key" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"
+                           Text="Enter the key from your purchase email. The board must be connected: the licence is made for it. Your key works on more than one board, up to the number of boards you bought." />
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <ui:TextBox PlaceholderText="ESPC-XXXX-XXXX-XXXX" Text="{Binding LicenceKey, UpdateSourceTrigger=PropertyChanged}"
+                                IsEnabled="{Binding CanActivate}" AutomationProperties.Name="Licence key" />
+                    <ui:Button Grid.Column="1" Content="Activate" Appearance="Primary" Icon="{ui:SymbolIcon Key24}" Margin="8,0,0,0"
+                               Command="{Binding ActivateCommand}" />
+                </Grid>
+                <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhen}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Other ===== -->
+        <TextBlock Text="More" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Surface}" Padding="20,8">
+            <StackPanel>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Import a licence file" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="A .lic file you were sent. It's saved for its board and stored on the board when that board is connected." />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Content="Import…" Icon="{ui:SymbolIcon ArrowImport24}" Command="{Binding ImportFileCommand}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Remove this board's licence" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="Frees the activation so your key can be used on another board, for example when you replace or sell this one." />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Content="Remove…" Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid Style="{StaticResource SettingRow}">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Saved licences" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                   Text="The app keeps a copy of every licence, in case a board is erased. Back up this folder with your settings." />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1" Content="Open folder" Appearance="Transparent" Icon="{ui:SymbolIcon FolderOpen24}"
+                               Command="{Binding OpenLicenceFolderCommand}" VerticalAlignment="Center" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+    </ScrollViewer>
+</pages:PageBase>

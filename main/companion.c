@@ -26,6 +26,7 @@
 #include "driver/uart.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -79,6 +80,8 @@ static const char *TAG = "companion";
 #define CMD_SET_COLORS 0x35
 #define CMD_GET_COLORS 0x36
 #define CMD_SET_LINK 0x37
+#define CMD_SET_LICENCE 0x38
+#define CMD_GET_LICENCE 0x39
 
 /* Device -> host */
 #define RSP_ACK 0x80
@@ -90,6 +93,9 @@ static const char *TAG = "companion";
 #define EVT_LOG 0x9F
 #define RSP_AMIIBO_DATA 0xA3
 #define RSP_COLORS 0xB6
+#define RSP_LICENCE 0xB9
+
+#define LICENCE_MAX 1024 /* bytes of the app's licence blob stored on the board */
 
 /* ACK status codes */
 #define ST_OK 0
@@ -109,6 +115,7 @@ static const char *TAG = "companion";
 #define CAP_AMIIBO_READ (1u << 4)
 #define CAP_FACTORY_RESET (1u << 5)
 #define CAP_LINK_CONTROL (1u << 6)
+#define CAP_LICENCE (1u << 7) /* SET_LICENCE / GET_LICENCE; HELLO_RESP ends with the chip id */
 
 /* SET_INPUT */
 #define INPUT_BASE_LEN 17
@@ -518,7 +525,7 @@ static size_t put_str8(uint8_t *o, const char *s, size_t max)
 static uint32_t capabilities(void)
 {
     uint32_t caps = CAP_AMIIBO | CAP_MOTION | CAP_COLORS | CAP_AMIIBO_READ | CAP_FACTORY_RESET |
-                    CAP_LINK_CONTROL;
+                    CAP_LINK_CONTROL | CAP_LICENCE;
 #if CONFIG_JC_WEB_ENABLED
     caps |= CAP_WIFI;
 #endif
@@ -548,6 +555,12 @@ static void send_hello_resp(uint8_t seq)
     n += 2;
     put_le16(&o[n], INPUT_REMOTE_TIMEOUT_MS);
     n += 2;
+    /* Chip id: the factory MAC from eFuse, most significant byte first. Unlike the
+     * Bluetooth address it doesn't change with the controller type. */
+    if (esp_efuse_mac_get_default(&o[n]) != ESP_OK) {
+        memset(&o[n], 0, 6);
+    }
+    n += 6;
     send_frame(RSP_HELLO, seq, o, n);
 }
 
@@ -640,6 +653,7 @@ static void handle_command(uint8_t type, uint8_t seq, const uint8_t *p, size_t l
     case CMD_REBOOT:
     case CMD_FACTORY_RESET:
     case CMD_GET_COLORS:
+    case CMD_GET_LICENCE:
         fixed = 0;
         break;
     case CMD_AMIIBO_PRESENT:
@@ -810,6 +824,18 @@ static void handle_command(uint8_t type, uint8_t seq, const uint8_t *p, size_t l
         send_frame(RSP_COLORS, seq, o, sizeof(o));
         break;
     }
+
+    case CMD_SET_LICENCE:
+        if (len > LICENCE_MAX) {
+            send_ack(type, seq, ST_BAD_LENGTH);
+            break;
+        }
+        send_ack(type, seq, storage_set_licence(p, len) ? ST_OK : ST_INTERNAL);
+        break;
+
+    case CMD_GET_LICENCE:
+        send_frame(RSP_LICENCE, seq, s_rsp, storage_get_licence(s_rsp, LICENCE_MAX));
+        break;
 
     default:
         send_ack(type, seq, ST_UNSUPPORTED);

@@ -281,6 +281,33 @@ public class EvaluatorTests
     }
 
     [Fact]
+    public void LockedMacrosDoNotPlayAndReportTheBlockedPress()
+    {
+        var macro = new MacroDefinition { Steps = [new MacroStep { Buttons = SwitchButton.A, DurationMs = 100 }] };
+        var rig = new Rig(P.Empty(p =>
+        {
+            p.Macros.Add(macro);
+            p.Bindings.Add(P.Macro(InputSource.Key(VK.M), macro.Id));
+        }));
+        rig.Evaluator.MacrosAllowed = false;
+
+        rig.Press(InputSource.Key(VK.M));
+        Assert.True(rig.Tick().IsNeutral);
+        Assert.True(rig.Evaluator.MacroBlocked);
+        Assert.False(rig.Evaluator.Macros.AnyRunning);
+
+        rig.Tick();
+        Assert.False(rig.Evaluator.MacroBlocked); // reported once per press, not every tick
+        rig.Release(InputSource.Key(VK.M));
+        rig.Tick();
+
+        rig.Evaluator.MacrosAllowed = true;
+        rig.Press(InputSource.Key(VK.M));
+        Assert.Equal(SwitchButton.A, rig.Tick().Buttons);
+        Assert.False(rig.Evaluator.MacroBlocked);
+    }
+
+    [Fact]
     public void BindingToUnknownMacroIsIgnored()
     {
         var rig = new Rig(P.Empty(p => p.Bindings.Add(P.Macro(InputSource.Key(VK.M), Guid.NewGuid()))));

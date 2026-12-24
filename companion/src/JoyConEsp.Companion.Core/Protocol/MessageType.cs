@@ -57,6 +57,12 @@ public enum MessageType : byte
     /// <summary>Drops the Switch link and stays off (0), or connects again (1). Answer: ACK.</summary>
     SetLink = 0x37,
 
+    /// <summary>Stores the app's licence blob on the board (0..1024 bytes; empty erases it). Answer: ACK. Firmware 1.0.4.</summary>
+    SetLicence = 0x38,
+
+    /// <summary>Reads the stored licence blob. Answer: LICENCE. Firmware 1.0.4.</summary>
+    GetLicence = 0x39,
+
     /// <summary>Generic answer: cmd:u8, status:u8.</summary>
     Ack = 0x80,
 
@@ -83,6 +89,9 @@ public enum MessageType : byte
 
     /// <summary>Answer to GET_COLORS.</summary>
     Colors = 0xB6,
+
+    /// <summary>Answer to GET_LICENCE: the stored blob (empty when none).</summary>
+    Licence = 0xB9,
 }
 
 /// <summary>ACK status codes (docs/PROTOCOL.md, "ACK status codes").</summary>
@@ -142,6 +151,9 @@ public static class ProtocolConstants
 
     /// <summary>Largest amiibo image AMIIBO_LOAD accepts.</summary>
     public const int AmiiboMaxSize = 572;
+
+    /// <summary>Largest licence blob SET_LICENCE accepts (firmware 1.0.4).</summary>
+    public const int LicenceMaxSize = 1024;
 
     /// <summary>Button bits that are defined; the others are reserved and sent as 0.</summary>
     public const uint ValidButtonMask = 0x00FF3FFF;

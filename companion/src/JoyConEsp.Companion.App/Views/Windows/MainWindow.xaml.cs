@@ -86,6 +86,7 @@ public partial class MainWindow : FluentWindow
             AppPage.Amiibo => typeof(AmiiboPage),
             AppPage.Device => typeof(DevicePage),
             AppPage.Settings => typeof(SettingsPage),
+            AppPage.Licence => typeof(LicencePage),
             AppPage.About => typeof(AboutPage),
             _ => typeof(DashboardPage),
         };
@@ -226,7 +227,7 @@ public partial class MainWindow : FluentWindow
             e.Handled = true;
             return;
         }
-        // Ctrl+1..7 jump between pages (keyboard navigation).
+        // Ctrl+1..8 jump between pages (keyboard navigation).
         if (Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control || ViewModel.ShowOnboarding) return;
         AppPage? page = e.Key switch
         {
@@ -236,7 +237,8 @@ public partial class MainWindow : FluentWindow
             Key.D4 => AppPage.Amiibo,
             Key.D5 => AppPage.Device,
             Key.D6 => AppPage.Settings,
-            Key.D7 => AppPage.About,
+            Key.D7 => AppPage.Licence,
+            Key.D8 => AppPage.About,
             _ => null,
         };
         if (page is AppPage p)

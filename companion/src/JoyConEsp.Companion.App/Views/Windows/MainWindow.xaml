@@ -134,6 +134,9 @@
                 <ui:NavigationViewItem Content="Settings" TargetPageType="{x:Type pages:SettingsPage}" ToolTip="Settings">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Settings24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Licence" TargetPageType="{x:Type pages:LicencePage}" ToolTip="Licence">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Key24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="About" TargetPageType="{x:Type pages:AboutPage}" ToolTip="About">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Info24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
@@ -159,7 +162,10 @@
                 <TextBlock Text="{Binding ScanPromptText}" Style="{StaticResource Body}" VerticalAlignment="Center" MaxWidth="380" />
                 <ui:Button Content="Tap now" Appearance="Primary" Margin="16,0,0,0" Command="{Binding TapSelectedCommand}"
                            Visibility="{Binding CanTapSelected, Converter={StaticResource VisibleWhen}}" />
-                <ui:Button Content="Choose amiibo" Margin="8,0,0,0" Command="{Binding OpenAmiiboCommand}" />
+                <ui:Button Content="Choose amiibo" Margin="8,0,0,0" Command="{Binding OpenAmiiboCommand}"
+                           Visibility="{Binding ScanNeedsPro, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                <ui:Button Content="Enter licence key" Margin="8,0,0,0" Command="{Binding OpenLicenceCommand}"
+                           Visibility="{Binding ScanNeedsPro, Converter={StaticResource VisibleWhen}}" />
                 <ui:Button Appearance="Transparent" Margin="4,0,0,0" Command="{Binding DismissScanPromptCommand}"
                            Icon="{ui:SymbolIcon Dismiss24}" AutomationProperties.Name="Dismiss" ToolTip="Dismiss" />
             </StackPanel>
