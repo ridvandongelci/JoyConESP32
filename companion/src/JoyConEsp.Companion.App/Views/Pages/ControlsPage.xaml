@@ -312,7 +312,7 @@
                             <ui:Button Grid.Column="1" Content="Reset to default layout" Icon="{ui:SymbolIcon ArrowReset24}" Appearance="Transparent"
                                        VerticalAlignment="Bottom" Margin="0,0,0,4" Command="{Binding ResetPadLayoutCommand}" IsEnabled="{Binding CanEdit}"
                                        Visibility="{Binding HasCustomPadLayout, Converter={StaticResource VisibleWhen}}"
-                                       ToolTip="Every gamepad button and stick goes back to the matching Switch button and stick" />
+                                       ToolTip="Both gamepad sticks go back to the matching Switch stick" />
                         </Grid>
                         <Border Style="{StaticResource Surface}" Padding="20,8">
                             <ItemsControl ItemsSource="{Binding PadStickRows}" Focusable="False">
@@ -361,7 +361,7 @@
                                                ToolTip="A button presses the wrong thing, or one does nothing? Press each button when asked and the app learns your controller." />
                                     <TextBlock Text="{Binding PadButtonsText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 </DockPanel>
-                                <Grid Style="{StaticResource SettingRow}" Visibility="{Binding UsesDefaultPadButtons, Converter={StaticResource VisibleWhen}}" IsEnabled="{Binding CanEdit}">
+                                <Grid Style="{StaticResource SettingRow}" IsEnabled="{Binding CanEdit}">
                                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="Match button positions" Style="{StaticResource Body}" FontWeight="SemiBold" />
@@ -369,36 +369,8 @@
                                     </StackPanel>
                                     <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding GamepadMatchPositions}" AutomationProperties.Name="Match button positions" />
                                 </Grid>
-                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,4"
-                                           Text="Press a button on your gamepad to find its row. Pick “Nothing” to turn a button off, for example to use it only for a shortcut." />
-                                <ItemsControl ItemsSource="{Binding PadButtonRows}" Focusable="False" IsEnabled="{Binding CanEdit}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type ctl:PadButtonRow}">
-                                            <Border x:Name="RowBorder" CornerRadius="6" Padding="8,4" Margin="-8,1" Background="Transparent">
-                                                <Grid MinHeight="36">
-                                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="200" /></Grid.ColumnDefinitions>
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Body}" FontWeight="SemiBold" />
-                                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}"
-                                                                   Visibility="{Binding Subtitle, Converter={StaticResource VisibleWhen}}" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="1" Text="presses" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0" />
-                                                    <ComboBox Grid.Column="2" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name"
-                                                              VerticalAlignment="Center" AutomationProperties.Name="{Binding Title, StringFormat='{}{0} presses'}" />
-                                                </Grid>
-                                            </Border>
-                                            <DataTemplate.Triggers>
-                                                <DataTrigger Binding="{Binding IsHeld}" Value="True">
-                                                    <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                                                    <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                                                    <Setter TargetName="RowBorder" Property="BorderThickness" Value="2,0,0,0" />
-                                                </DataTrigger>
-                                            </DataTemplate.Triggers>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,8"
-                                           Text="Gamepad buttons can also be bound on the other tabs, for example to a stick direction, a macro or a shortcut." />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,10"
+                                           Text="Each gamepad button presses the matching Switch button. To change one, bind it on the Buttons tab (or to a stick direction, macro or shortcut on the other tabs): a gamepad button with a binding then does only what you bound it to." />
                             </StackPanel>
                         </Border>
                     </StackPanel>

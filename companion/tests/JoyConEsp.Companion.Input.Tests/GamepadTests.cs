@@ -125,7 +125,7 @@ public class GamepadTests
     }
 
     [Fact]
-    public void ExplicitBindingsAddOnTopOfPassthrough()
+    public void ExplicitBindingsReplaceThePassthroughButton()
     {
         var rig = PadRig(p => p.Bindings.Add(new Binding
         {
@@ -133,7 +133,8 @@ public class GamepadTests
             Target = BindingTarget.ForButton(SwitchButton.Capture),
         }));
         rig.Press(InputSource.Pad(GamepadButton.LeftShoulder));
-        Assert.Equal(SwitchButton.L | SwitchButton.Capture, rig.Tick().Buttons);
+        rig.Press(InputSource.Pad(GamepadButton.RightShoulder));
+        Assert.Equal(SwitchButton.Capture | SwitchButton.R, rig.Tick().Buttons);
     }
 
     [Fact]

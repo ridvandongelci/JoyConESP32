@@ -211,17 +211,6 @@ public static class ProfileValidator
         gp.StickDeadzone = ClampF(gp.StickDeadzone, Limits.StickDeadzoneMin, Limits.StickDeadzoneMax, 0.12f, fixes, "stick deadzone");
         gp.TriggerThreshold = ClampF(gp.TriggerThreshold, Limits.TriggerThresholdMin, Limits.TriggerThresholdMax, 0.35f, fixes, "trigger threshold");
         gp.RumbleStrength = ClampF(gp.RumbleStrength, Limits.RumbleStrengthMin, Limits.RumbleStrengthMax, 1f, fixes, "rumble strength");
-        if (gp.ButtonMap is { } map)
-        {
-            var seenPads = new HashSet<GamepadButton>();
-            int before = map.Count;
-            map.RemoveAll(m => m.Pad is < GamepadButton.A or > GamepadButton.Share || !seenPads.Add(m.Pad));
-            if (map.Count != before) fixes.Add("Removed invalid or repeated gamepad layout entries.");
-            for (int i = 0; i < map.Count; i++)
-            {
-                if ((map[i].Target & ~AllButtons) != 0) map[i] = map[i] with { Target = map[i].Target & AllButtons };
-            }
-        }
         foreach (var stick in new[] { gp.LeftStick, gp.RightStick })
         {
             if (!Enum.IsDefined(stick.Target)) { stick.Target = PadStickTarget.None; fixes.Add("Reset an unknown gamepad stick target."); }

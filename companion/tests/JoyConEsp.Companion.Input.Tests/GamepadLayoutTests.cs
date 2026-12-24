@@ -19,43 +19,81 @@ public class GamepadLayoutTests
         rig.Input.Gamepad = change(pad);
     }
 
-    [Fact]
-    public void CustomLayoutReplacesTheDefault()
+    private static Binding Bind(GamepadButton pad, BindingTarget target) => new() { Source = InputSource.Pad(pad), Target = target };
+
+    private static Rig BoundRig(params Binding[] bindings) => new(P.Empty(p =>
     {
-        var rig = PadRig(g => g.ButtonMap =
-        [
-            new(GamepadButton.A, SwitchButton.A),
-            new(GamepadButton.LeftShoulder, SwitchButton.ZL),
-        ]);
+        p.Gamepad = new GamepadSettings { Enabled = true, StickDeadzone = 0.2f, TriggerThreshold = 0.35f };
+        p.Bindings.AddRange(bindings);
+    }));
+
+    [Fact]
+    public void BoundGamepadButtonNoLongerPressesItsUsualButton()
+    {
+        // By position, gamepad A is Switch B; bound to Switch A it presses only A.
+        var rig = BoundRig(Bind(GamepadButton.A, BindingTarget.ForButton(SwitchButton.A)));
         SetPad(rig, p => { p.Buttons = GamepadState.Bit(GamepadButton.A); return p; });
         Assert.Equal(SwitchButton.A, rig.Tick().Buttons);
-        SetPad(rig, p => { p.Buttons = GamepadState.Bit(GamepadButton.LeftShoulder); return p; });
-        Assert.Equal(SwitchButton.ZL, rig.Tick().Buttons);
-        // Not in the list: presses nothing.
+        // Unbound buttons keep their usual button.
         SetPad(rig, p => { p.Buttons = GamepadState.Bit(GamepadButton.B); return p; });
-        Assert.Equal(SwitchButton.None, rig.Tick().Buttons);
+        Assert.Equal(SwitchButton.A, rig.Tick().Buttons);
+        SetPad(rig, p => { p.Buttons = GamepadState.Bit(GamepadButton.Y); return p; });
+        Assert.Equal(SwitchButton.X, rig.Tick().Buttons);
     }
 
     [Fact]
-    public void CustomLayoutCoversTriggers()
+    public void BoundTriggerNoLongerPressesZlOrZr()
     {
-        var rig = PadRig(g => g.ButtonMap =
-        [
-            new(GamepadButton.LeftTrigger, SwitchButton.L),
-            new(GamepadButton.RightTrigger, SwitchButton.None),
-        ]);
-        SetPad(rig, p => { p.LeftTrigger = 0.3f; p.RightTrigger = 1f; return p; });
-        Assert.Equal(SwitchButton.None, rig.Tick().Buttons);
+        var rig = BoundRig(Bind(GamepadButton.LeftTrigger, BindingTarget.ForButton(SwitchButton.L)));
         SetPad(rig, p => { p.LeftTrigger = 0.9f; return p; });
         Assert.Equal(SwitchButton.L, rig.Tick().Buttons);
+        SetPad(rig, p => { p.LeftTrigger = 0f; p.RightTrigger = 0.9f; return p; });
+        Assert.Equal(SwitchButton.ZR, rig.Tick().Buttons);
     }
 
     [Fact]
-    public void CustomLayoutAppliesToNintendoPadsToo()
+    public void ButtonBoundToAStickDirectionOrShortcutStopsPressingItsButton()
     {
-        var rig = PadRig(g => g.ButtonMap = [new(GamepadButton.A, SwitchButton.X)]);
+        var rig = BoundRig(
+            Bind(GamepadButton.DPadUp, BindingTarget.ForStick(StickSide.Left, StickDirection.Up)),
+            Bind(GamepadButton.Back, BindingTarget.ForAction(EngineAction.ReleaseAll)));
+        SetPad(rig, p => { p.Buttons = GamepadState.Bit(GamepadButton.DPadUp); return p; });
+        var o = rig.Tick();
+        Assert.Equal(SwitchButton.None, o.Buttons);
+        Assert.True(o.LeftStick.Y > 0.5f);
+        SetPad(rig, p => { p.Buttons = GamepadState.Bit(GamepadButton.Back); return p; });
+        Assert.Equal(SwitchButton.None, rig.Tick().Buttons);
+    }
+
+    [Fact]
+    public void BindingsReplaceTheButtonOnNintendoPadsToo()
+    {
+        var rig = BoundRig(Bind(GamepadButton.A, BindingTarget.ForButton(SwitchButton.X)));
         SetPad(rig, p => { p.NintendoLayout = true; p.Buttons = GamepadState.Bit(GamepadButton.A); return p; });
         Assert.Equal(SwitchButton.X, rig.Tick().Buttons);
+    }
+
+    [Fact]
+    public void OldLayoutBecomesBindings()
+    {
+        // Saved by 1.0.6-1.0.10: A presses A (by position it would be B), Share presses Home and Capture,
+        // B is turned off, X keeps its usual button.
+        var json = """
+            { "name": "old", "gamepad": { "enabled": true, "matchButtonPositions": true, "buttonMap": [
+              { "pad": "A", "target": "A" }, { "pad": "Share", "target": "Home, Capture" },
+              { "pad": "B", "target": "None" }, { "pad": "X", "target": "Y" } ] } }
+            """u8;
+        var p = ProfileJson.Deserialize(json);
+        Assert.Null(p.Gamepad.ButtonMap);
+        var bound = p.Bindings.Select(b => ((GamepadButton)b.Source.Code, b.Target.Button)).OrderBy(x => x).ToList();
+        Assert.Equal(
+            new[] { (GamepadButton.A, SwitchButton.A), (GamepadButton.Share, SwitchButton.Home), (GamepadButton.Share, SwitchButton.Capture) }.OrderBy(x => x),
+            bound);
+        Assert.All(p.Bindings, b => Assert.Equal(InputSourceKind.GamepadButton, b.Source.Kind));
+        Assert.DoesNotContain("buttonMap", System.Text.Encoding.UTF8.GetString(ProfileJson.Serialize(p)), StringComparison.OrdinalIgnoreCase);
+
+        // Loading again (a deep copy) adds nothing.
+        Assert.Equal(3, ProfileCloner.DeepClone(p).Bindings.Count);
     }
 
     [Theory]
@@ -137,11 +175,9 @@ public class GamepadLayoutTests
     {
         var profile = P.Empty(p =>
         {
-            p.Gamepad.ButtonMap = [new(GamepadButton.Share, SwitchButton.Home | SwitchButton.Capture)];
             p.Gamepad.RightStick = new PadStickMapping { Target = PadStickTarget.DPad, InvertY = true };
         });
         var back = ProfileJson.Deserialize(ProfileJson.Serialize(profile));
-        Assert.Equal(profile.Gamepad.ButtonMap, back.Gamepad.ButtonMap);
         Assert.Equal(PadStickTarget.DPad, back.Gamepad.RightStick.Target);
         Assert.True(back.Gamepad.RightStick.InvertY);
         Assert.Equal(PadStickTarget.LeftStick, back.Gamepad.LeftStick.Target);
@@ -155,18 +191,5 @@ public class GamepadLayoutTests
         Assert.Null(p.Gamepad.ButtonMap);
         Assert.Equal(PadStickTarget.LeftStick, p.Gamepad.LeftStick.Target);
         Assert.Equal(PadStickTarget.RightStick, p.Gamepad.RightStick.Target);
-    }
-
-    [Fact]
-    public void SanitizeDropsRepeatedLayoutEntries()
-    {
-        var p = P.Empty(x => x.Gamepad.ButtonMap =
-        [
-            new(GamepadButton.A, SwitchButton.A),
-            new(GamepadButton.A, SwitchButton.B),
-            new((GamepadButton)99, SwitchButton.X),
-        ]);
-        ProfileValidator.Sanitize(p);
-        Assert.Equal([new PadButtonMapping(GamepadButton.A, SwitchButton.A)], p.Gamepad.ButtonMap);
     }
 }

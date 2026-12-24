@@ -58,11 +58,7 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
         _store.Changed += (_, _) => _ui.Post(RefreshProfileList);
         _engine.GamepadsChanged += (_, _) => _ui.Post(() => OnPropertyChanged(nameof(GamepadStatus)));
         _padTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        _padTimer.Tick += (_, _) =>
-        {
-            ShowHeldPadButtons();
-            ShowStickAxes(force: false);
-        };
+        _padTimer.Tick += (_, _) => ShowStickAxes(force: false);
     }
 
     public ProfileEditSession Session { get; }
@@ -81,17 +77,11 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
 
     public ObservableCollection<BindingRow> MacroRows { get; } = [];
 
-    /// <summary>Gamepad tab: what each gamepad button presses.</summary>
-    public ObservableCollection<PadButtonRow> PadButtonRows { get; } = [];
-
     /// <summary>Gamepad tab: where each gamepad stick goes.</summary>
     public ObservableCollection<PadStickRow> PadStickRows { get; } = [];
 
-    /// <summary>The profile has its own gamepad layout (not the default one).</summary>
-    public bool HasCustomPadLayout => Session.Profile?.Gamepad is { } g && (g.ButtonMap is not null || !IsDefaultStick(g.LeftStick, PadStickTarget.LeftStick) || !IsDefaultStick(g.RightStick, PadStickTarget.RightStick));
-
-    /// <summary>The default layout is in use, so "Match button positions" applies.</summary>
-    public bool UsesDefaultPadButtons => Session.Profile?.Gamepad.ButtonMap is null;
+    /// <summary>The profile sends a gamepad stick somewhere other than the matching Switch stick.</summary>
+    public bool HasCustomPadLayout => Session.Profile?.Gamepad is { } g && (!IsDefaultStick(g.LeftStick, PadStickTarget.LeftStick) || !IsDefaultStick(g.RightStick, PadStickTarget.RightStick));
 
     public bool HasMacros => MacroRows.Count > 0;
 
@@ -192,11 +182,7 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
     public bool GamepadMatchPositions
     {
         get => Session.Profile?.Gamepad.MatchButtonPositions ?? true;
-        set
-        {
-            Edit(p => p.Gamepad.MatchButtonPositions = value);
-            RefreshPadRows();
-        }
+        set => Edit(p => p.Gamepad.MatchButtonPositions = value);
     }
 
     public bool GamepadRumble
@@ -300,7 +286,7 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
                      nameof(MouseInvertX), nameof(MouseInvertY), nameof(MouseUsesStick), nameof(WalkSpeed), nameof(NormalizeDiagonals),
                      nameof(StickRampMs), nameof(GamepadEnabled), nameof(GamepadMatchPositions), nameof(GamepadRumble),
                      nameof(GamepadRumbleStrength), nameof(GamepadDeadzone), nameof(IsReadOnly), nameof(CanEdit), nameof(ProfileDescription),
-                     nameof(HasCustomPadLayout), nameof(UsesDefaultPadButtons),
+                     nameof(HasCustomPadLayout),
                  })
         {
             OnPropertyChanged(name);
@@ -368,23 +354,10 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
     // ----- gamepad layout -----
     private static bool IsDefaultStick(PadStickMapping? m, PadStickTarget target) => m is null || (m.Target == target && !m.InvertX && !m.InvertY);
 
-    /// <summary>What each gamepad button presses now: the custom layout, or the default one.</summary>
-    private static Dictionary<GamepadButton, SwitchButton> EffectivePadMap(GamepadSettings g) =>
-        (g.ButtonMap ?? GamepadSettings.DefaultButtonMap(g.MatchButtonPositions))
-            .GroupBy(m => m.Pad)
-            .ToDictionary(x => x.Key, x => x.Aggregate(SwitchButton.None, (a, m) => a | m.Target));
-
     private void RebuildPadRows()
     {
-        PadButtonRows.Clear();
         PadStickRows.Clear();
         if (Session.Profile?.Gamepad is not { } g) return;
-        var options = SwitchTargetOption.For(_dongle.Info?.ControllerType ?? ControllerType.Pro);
-        var map = EffectivePadMap(g);
-        foreach (var pad in PadButtonRow.Order)
-        {
-            PadButtonRows.Add(new PadButtonRow(this, pad, options, map.GetValueOrDefault(pad)));
-        }
         PadStickRows.Add(new PadStickRow(this, true, g.LeftStick ?? new PadStickMapping { Target = PadStickTarget.LeftStick }));
         PadStickRows.Add(new PadStickRow(this, false, g.RightStick ?? new PadStickMapping { Target = PadStickTarget.RightStick }));
         ShowStickAxes(force: true);
@@ -472,37 +445,6 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
         ShowStickAxes(force: true);
     }
 
-    /// <summary>Shows the current layout in the existing rows (after a preset change or a reset).</summary>
-    private void RefreshPadRows()
-    {
-        if (Session.Profile?.Gamepad is not { } g) return;
-        var map = EffectivePadMap(g);
-        foreach (var row in PadButtonRows) row.Show(map.GetValueOrDefault(row.Pad));
-    }
-
-    private void ShowHeldPadButtons()
-    {
-        uint held = _engine.GamepadButtonsHeld;
-        foreach (var row in PadButtonRows) row.IsHeld = (held & (1u << (int)row.Pad)) != 0;
-    }
-
-    public void SetPadTarget(GamepadButton pad, SwitchButton target)
-    {
-        if (Session.IsReadOnly)
-        {
-            RefreshPadRows();
-            _ = OfferDuplicateAsync();
-            return;
-        }
-        Edit(p =>
-        {
-            // The first change turns the layout shown into the profile's own list.
-            var map = p.Gamepad.ButtonMap ??= GamepadSettings.DefaultButtonMap(p.Gamepad.MatchButtonPositions);
-            map.RemoveAll(m => m.Pad == pad);
-            if (target != SwitchButton.None) map.Add(new PadButtonMapping(pad, target));
-        });
-    }
-
     public void SetPadStick(bool leftStick, PadStickTarget target, bool invertX, bool invertY)
     {
         if (Session.IsReadOnly)
@@ -524,7 +466,6 @@ public sealed partial class ControlsViewModel : ObservableObject, IPageViewModel
     {
         Edit(p =>
         {
-            p.Gamepad.ButtonMap = null;
             p.Gamepad.LeftStick = new PadStickMapping { Target = PadStickTarget.LeftStick };
             p.Gamepad.RightStick = new PadStickMapping { Target = PadStickTarget.RightStick };
         });

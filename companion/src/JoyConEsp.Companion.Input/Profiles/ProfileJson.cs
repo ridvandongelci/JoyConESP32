@@ -1,5 +1,7 @@
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JoyConEsp.Companion.Switch;
 
 namespace JoyConEsp.Companion.Input.Profiles;
 
@@ -62,7 +64,11 @@ public static class ProfileJson
         p.Sticks ??= new StickSettings();
         p.Mouse ??= new MouseMotionMapping();
         p.Gamepad ??= new GamepadSettings();
-        p.Gamepad.ButtonMap?.RemoveAll(m => m is null);
+        if (p.Gamepad.ButtonMap is { } oldLayout)
+        {
+            MigrateButtonMap(p, oldLayout);
+            p.Gamepad.ButtonMap = null;
+        }
         p.Gamepad.LeftStick ??= new PadStickMapping { Target = PadStickTarget.LeftStick };
         p.Gamepad.RightStick ??= new PadStickMapping { Target = PadStickTarget.RightStick };
         p.Macros ??= [];
@@ -72,6 +78,28 @@ public static class ProfileJson
             m.Name ??= "";
             m.Steps ??= [];
             m.Steps.RemoveAll(s => s is null);
+        }
+    }
+
+    /// <summary>
+    /// Turns an old per-button gamepad layout into bindings: each gamepad button that pressed something
+    /// other than its usual button gets a binding per Switch button. Buttons the layout turned off go
+    /// back to their usual button (bind one to something else to stop it doing that).
+    /// </summary>
+    private static void MigrateButtonMap(MappingProfile p, List<PadButtonMapping> layout)
+    {
+        var usual = GamepadSettings.DefaultButtonMap(p.Gamepad.MatchButtonPositions).ToDictionary(m => m.Pad, m => m.Target);
+        foreach (var entry in layout.Where(m => m is not null && m.Pad is >= GamepadButton.A and <= GamepadButton.Share).GroupBy(m => m.Pad))
+        {
+            var target = entry.Aggregate(SwitchButton.None, (a, m) => a | m.Target);
+            if (target == SwitchButton.None || target == usual.GetValueOrDefault(entry.Key)) continue;
+            var source = InputSource.Pad(entry.Key);
+            foreach (var button in Enum.GetValues<SwitchButton>())
+            {
+                if (!BitOperations.IsPow2((uint)button) || (target & button) == 0) continue;
+                if (p.Bindings.Any(b => b.Source == source && b.Target.Kind == TargetKind.Button && b.Target.Button == button)) continue;
+                p.Bindings.Add(new Binding { Source = source, Target = BindingTarget.ForButton(button) });
+            }
         }
     }
 }

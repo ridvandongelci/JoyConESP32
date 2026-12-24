@@ -264,8 +264,9 @@ public sealed class GamepadSettings
     public float RumbleStrength { get; set; } = 1.0f;
 
     /// <summary>
-    /// A custom layout: what each gamepad button and trigger presses on the Switch. Null uses the
-    /// default layout (see <see cref="MatchButtonPositions"/>). Buttons missing from the list press nothing.
+    /// Read from profiles saved by 1.0.6–1.0.10 only: their per-button gamepad layout. Loading turns
+    /// each changed entry into a binding and clears this, so it isn't written back. Gamepad buttons
+    /// are now bound like keys, and a bound one no longer presses its usual button.
     /// </summary>
     public List<PadButtonMapping>? ButtonMap { get; set; }
 
@@ -299,7 +300,7 @@ public sealed class GamepadSettings
     ];
 }
 
-/// <summary>One entry of a custom gamepad layout: <see cref="Pad"/> presses <see cref="Target"/> (None = nothing).</summary>
+/// <summary>One entry of an old custom gamepad layout (see <see cref="GamepadSettings.ButtonMap"/>).</summary>
 public sealed record PadButtonMapping(
     [property: JsonConverter(typeof(JsonStringEnumConverter<GamepadButton>))] GamepadButton Pad,
     [property: JsonConverter(typeof(JsonStringEnumConverter<SwitchButton>))] SwitchButton Target);

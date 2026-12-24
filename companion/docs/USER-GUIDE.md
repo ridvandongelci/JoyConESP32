@@ -73,6 +73,10 @@ or gamepad button you want. Click a bound key for options:
 
 A ⚠ on a key means it also presses something else. That's allowed, so one key can press two buttons.
 
+Gamepad buttons press the matching Switch button without any binding. Bind a gamepad button here (or to a
+stick direction, macro or shortcut) and it does only what you bound it to: bind the bottom face button to
+*A* and it presses A, no longer B. Remove the binding and it presses its usual button again.
+
 - **Profiles:** the built-in layouts are read-only templates. Use **Duplicate** to make your own copy. Switch
   profiles from the Dashboard, the tray, or a "Next profile" key. **Export** a profile to share it as a
   `.json` file; others **Import** it.
@@ -81,15 +85,14 @@ A ⚠ on a key means it also presses something else. That's allowed, so one key 
   smoothing, the small-movement boost and the acceleration curve.
 - **Sticks tab:** set the walk speed (used while the *Walk* key is held), smooth start, and diagonal
   normalisation.
-- **Gamepad tab:** dead zone, rumble, and your gamepad's layout:
+- **Gamepad tab:** dead zone, rumble, and how your gamepad is read:
   - **Sticks:** send each stick to the left stick, the right stick, the D-pad, or nowhere, and invert either
     axis. If a stick moves the wrong way or not at all (common on generic USB and Bluetooth pads), click
     **Set up axes…** and push the stick all the way right, left, up and down, letting it go back to the
     middle each time. The app finds the axes it uses and remembers them for that model of controller in every
     profile. **Reset axes** goes back to automatic. Xbox controllers don't need this.
-  - **Buttons:** choose what every button and trigger presses on the Switch, or *Nothing*. Press a button on
-    your gamepad and its row lights up. Until you change a row, *Match button positions* picks the default
-    (Xbox A as Switch B, by position, or as A, by label). **Reset to default layout** undoes your changes.
+  - **Buttons:** *Match button positions* picks what the face buttons press when they aren't bound (Xbox A as
+    Switch B, by position, or as A, by label). To change a single button, bind it on the Buttons tab.
     If a button presses the wrong thing or nothing at all, click **Set up buttons…** and press each button
     when asked (**Skip** the ones your controller doesn't have). Like the stick set-up, it's saved for that
     model of controller in every profile. With several controllers connected, press a button on the one you
