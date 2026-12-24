@@ -79,15 +79,21 @@ from the previous release, or start fresh.
 
 1. Download the current feed (`https://espcon.axonarcade.com/firmware-feed.json`) into
    `companion/artifacts/feed/`.
-2. Add the new package. Its URL is the asset's permanent URL in the **versioned** release:
+2. Add the new package. Its URL is on `espcon.axonarcade.com`, which redirects every path to the same
+   file name in the **Latest** GitHub release (`.../releases/latest/download/<file>`):
    ```powershell
    SignTool feed --feed companion/artifacts/feed/firmware-feed.json `
                  --key D:\secure\joyconesp-release-2027\private.pem `
                  --add companion/artifacts/firmware/joyconesp-1.1.0.jcfw `
-                 --url https://github.com/MissionController/JoyConESP32-Releases/releases/download/v1.1.0/joyconesp-1.1.0.jcfw `
+                 --url https://espcon.axonarcade.com/joyconesp-1.1.0.jcfw `
                  --channel stable
    SignTool verify companion/artifacts/feed/firmware-feed.json
    ```
+   - Because the links go through "Latest", **every `.jcfw` the feed lists must also be attached to the
+     newest release**, not only the new one. Otherwise older entries stop downloading.
+   - After replacing an asset, GitHub can serve the old copy by name for a minute or two. Wait until
+     `https://espcon.axonarcade.com/firmware-feed.json` returns the new file before testing: a new
+     signature next to a cached old feed fails verification (the app then falls back to its local firmware).
    - Use `--channel beta` for pre-releases (`1.2.0-beta.1`). Beta users see stable releases too.
    - Re-adding the same version and channel replaces that entry.
    - `feed` writes `firmware-feed.json.sig` and `firmware-feed.json.keyid` next to the feed.
