@@ -16,7 +16,7 @@ namespace JoyConEsp.Companion.App.Services;
 /// </summary>
 public sealed class AppUpdateService : IAppUpdateService
 {
-    public const string RepositoryUrl = "https://github.com/MissionController/JoyConESP32-Releases";
+    public const string RepositoryUrl = "https://github.com/YouTubePlays/youtubeplays.github.io";
 
     private readonly ISettingsStore _settings;
     private readonly ILogger<AppUpdateService> _log;

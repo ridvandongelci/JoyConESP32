@@ -8,7 +8,7 @@ namespace JoyConEsp.Companion.App.Infrastructure;
 public static class AppInfo
 {
     public const string ProductName = "ESPCon";
-    public const string ProjectUrl = "https://github.com/MissionController/JoyConESP32-Releases";
+    public const string ProjectUrl = "https://github.com/YouTubePlays/youtubeplays.github.io";
     public const string IssuesUrl = ProjectUrl + "/issues";
     public const string WchDriverUrl = "https://www.wch-ic.com/downloads/CH343SER_EXE.html";
     public const string SiliconLabsDriverUrl = "https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers";
