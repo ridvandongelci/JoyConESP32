@@ -9,7 +9,7 @@ using JoyConEsp.Companion.Firmware.Updates;
 namespace JoyConEsp.SignTool;
 
 /// <summary>
-/// The SignTool command line: <c>keygen</c>, <c>pack</c>, <c>feed</c>, <c>verify</c>, <c>keyid</c>, <c>licence</c>.
+/// The SignTool command line: <c>keygen</c>, <c>pack</c>, <c>resign</c>, <c>feed</c>, <c>verify</c>, <c>keyid</c>, <c>licence</c>.
 /// Exit codes: 0 success, 1 usage error, 2 failure (verification failed, file problems).
 /// </summary>
 public static class SignToolCli
@@ -38,6 +38,11 @@ public static class SignToolCli
               Builds a signed .jcfw from an ESP-IDF build (flasher_args.json). The version defaults
               to the one embedded in the app image (PROJECT_VER); the package version must match
               what the firmware reports, unless --allow-version-mismatch.
+
+          SignTool resign <file.jcfw> --key <new private.pem> --out <file.jcfw|dir> [--trusted <dir>] [--force]
+              Re-signs a package with another key (key rotation). The package is verified first against
+              --trusted (the keys that signed it; default: companion/keys/trusted); its manifest and images
+              are kept byte for byte, so the firmware and its hashes don't change.
 
           SignTool feed --feed <firmware-feed.json> --key <private.pem> --add <file.jcfw>
                         --url <https url of the .jcfw> [--channel stable|beta] [--trusted <dir>]
@@ -89,6 +94,7 @@ public static class SignToolCli
             {
                 "keygen" => KeyGen(parsed, stdout),
                 "pack" => Pack(parsed, stdout, stderr),
+                "resign" => Resign(parsed, stdout),
                 "feed" => Feed(parsed, stdout),
                 "verify" => Verify(parsed, stdout, stderr),
                 "keyid" => KeyId(parsed, stdout),
@@ -394,6 +400,71 @@ public static class SignToolCli
         var package = new FirmwarePackageReader(keys, appVersion: null, supportedProtocols: null).Read(path);
         o.WriteLine($"VALID package {path}");
         PrintPackage(o, package, trusted: true);
+        return ExitOk;
+    }
+
+    private static int Resign(Args a, TextWriter o)
+    {
+        a.AllowOnly("key", "out", "trusted", "force");
+        if (a.Positional.Count != 1)
+        {
+            throw new UsageException("resign takes exactly one .jcfw file.");
+        }
+
+        var input = Path.GetFullPath(a.Positional[0]);
+        var (oldKeys, source) = LoadTrusted(a.Get("trusted"));
+        var original = new FirmwarePackageReader(oldKeys, appVersion: null, supportedProtocols: null).Read(input);
+        o.WriteLine($"Verified {input} (version {original.Version}, key {original.KeyId}, trusted keys from {source})");
+
+        using var key = LoadPrivateKey(a.Required("key"));
+        var outPath = Path.GetFullPath(a.Required("out"));
+        if (Directory.Exists(outPath))
+        {
+            outPath = Path.Combine(outPath, Path.GetFileName(input));
+        }
+
+        if (string.Equals(outPath, input, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UsageException("--out must not be the input file.");
+        }
+
+        if (File.Exists(outPath) && !a.Has("force"))
+        {
+            throw new InvalidOperationException($"{outPath} exists; pass --force to overwrite it.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+        var temp = outPath + ".tmp";
+        string keyId;
+        try
+        {
+            using (var inStream = File.OpenRead(input))
+            using (var outStream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                keyId = FirmwarePackageWriter.Resign(inStream, outStream, key);
+            }
+
+            // Check the result with only the new key: same firmware, new signature.
+            var newKeys = new TrustedKeys([key.ExportSubjectPublicKeyInfoPem()]);
+            var resigned = new FirmwarePackageReader(newKeys, appVersion: null, supportedProtocols: null).Read(temp);
+            if (resigned.Version != original.Version || resigned.Images.Count != original.Images.Count
+                || !resigned.Images.Zip(original.Images).All(p => p.First.Sha256 == p.Second.Sha256 && p.First.Offset == p.Second.Offset))
+            {
+                throw new InvalidOperationException("The re-signed package does not match the original.");
+            }
+
+            File.Move(temp, outPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+            {
+                File.Delete(temp);
+            }
+        }
+
+        o.WriteLine($"Re-signed {outPath}");
+        o.WriteLine($"  key {original.KeyId} -> {keyId}, size {new FileInfo(outPath).Length} bytes, sha256 {Sha256File(outPath)}");
         return ExitOk;
     }
 

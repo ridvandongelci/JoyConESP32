@@ -45,6 +45,17 @@ The app trusts every embedded key, so a rotation takes two releases:
 2. Once most users have that app version (or its `minAppVersion` is the floor), sign with the **new**
    key. In a later app release, remove the old public key.
 
+Packages that are already published don't need rebuilding for a rotation: `SignTool resign` checks a
+package against the old key and gives it a new signature, keeping the manifest and images byte for byte.
+Then rebuild the feed with `SignTool feed --add` for each package and upload all of them together.
+This is how the dev-signed feed and firmware 1.0.2–1.0.4 moved to `release2026` with app 1.0.20:
+
+```powershell
+SignTool resign joyconesp-1.0.4.jcfw --trusted <folder with the old public key> --key <new private.pem> --out new\
+SignTool feed --feed new\firmware-feed.json --key <new private.pem> --add new\joyconesp-1.0.4.jcfw `
+    --url https://espcon.axonarcade.com/joyconesp-1.0.4.jcfw --channel stable
+```
+
 If a private key leaks: remove its public key, release the app at once, and sign everything after
 that with a new key. The feed should be signed with the new key only, so old apps that don't know it
 stop seeing updates rather than seeing forged ones.

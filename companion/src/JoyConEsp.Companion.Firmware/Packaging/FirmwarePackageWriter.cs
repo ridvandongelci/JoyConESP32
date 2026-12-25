@@ -95,6 +95,54 @@ public static class FirmwarePackageWriter
         }
     }
 
+    /// <summary>
+    /// Re-signs an existing package with another key (key rotation): <c>manifest.json</c> and every image
+    /// entry are copied byte for byte, and only <c>manifest.sig</c> and <c>manifest.keyid</c> are replaced.
+    /// The manifest holds every image's SHA-256, so the new signature covers the same firmware.
+    /// This does not check the input: verify it with <see cref="FirmwarePackageReader"/> first.
+    /// </summary>
+    /// <returns>The key id that signed the new package.</returns>
+    public static string Resign(Stream input, Stream output, ECDsa signingKey)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(signingKey);
+        TrustedKeys.EnsureP256(signingKey);
+
+        using var source = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
+        var manifestEntry = source.GetEntry(FirmwarePackageReader.ManifestEntry)
+            ?? throw new ArgumentException($"The package has no {FirmwarePackageReader.ManifestEntry}.", nameof(input));
+        var manifestBytes = ReadEntry(manifestEntry);
+        var signature = signingKey.SignData(manifestBytes, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        var keyId = TrustedKeys.ComputeKeyId(signingKey);
+
+        using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            AddEntry(zip, FirmwarePackageReader.ManifestEntry, manifestBytes);
+            AddEntry(zip, FirmwarePackageReader.SignatureEntry, signature);
+            AddEntry(zip, FirmwarePackageReader.KeyIdEntry, Encoding.ASCII.GetBytes(keyId));
+            foreach (var entry in source.Entries)
+            {
+                if (entry.FullName is FirmwarePackageReader.ManifestEntry or FirmwarePackageReader.SignatureEntry or FirmwarePackageReader.KeyIdEntry)
+                {
+                    continue;
+                }
+
+                AddEntry(zip, entry.FullName, ReadEntry(entry));
+            }
+        }
+
+        return keyId;
+    }
+
+    private static byte[] ReadEntry(ZipArchiveEntry entry)
+    {
+        using var s = entry.Open();
+        using var ms = new MemoryStream();
+        s.CopyTo(ms);
+        return ms.ToArray();
+    }
+
     /// <summary>Signs arbitrary bytes (the feed) and returns the 64-byte P1363 signature.</summary>
     public static byte[] Sign(ReadOnlySpan<byte> data, ECDsa signingKey)
     {

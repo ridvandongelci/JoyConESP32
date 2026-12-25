@@ -152,6 +152,76 @@ public sealed class SignToolTests : IDisposable
     }
 
     [Fact]
+    public void ResignKeepsTheFirmwareAndSwapsTheKey()
+    {
+        KeyGen();
+        var jcfw = _dir.File("old.jcfw");
+        Assert.Equal(0, Run("pack", "--build", FakeBuild(), "--key", PrivateKey, "--out", jcfw).Code);
+
+        var newKeyDir = _dir.File("newkeys");
+        var newTrusted = _dir.File("newtrusted");
+        Assert.Equal(0, Run("keygen", "--out", newKeyDir, "--name", "new", "--public-out", newTrusted + Path.DirectorySeparatorChar).Code);
+        var newPrivate = Path.Combine(newKeyDir, "private.pem");
+
+        var outDir = _dir.File("resigned");
+        Directory.CreateDirectory(outDir);
+        var r = Run("resign", jcfw, "--key", newPrivate, "--out", outDir, "--trusted", TrustedDir);
+        Assert.True(r.Code == 0, r.Err);
+        var resigned = Path.Combine(outDir, "old.jcfw");
+
+        // Trusted by the new key only; the manifest and images are byte-identical.
+        Assert.Equal(0, Run("verify", resigned, "--trusted", newTrusted).Code);
+        Assert.Contains("UntrustedKey", Run("verify", resigned, "--trusted", TrustedDir).Err, StringComparison.Ordinal);
+        var before = new FirmwarePackageReader(TrustedKeys.FromDirectory(TrustedDir), appVersion: null, supportedProtocols: null).Read(jcfw);
+        var after = new FirmwarePackageReader(TrustedKeys.FromDirectory(newTrusted), appVersion: null, supportedProtocols: null).Read(resigned);
+        Assert.NotEqual(before.KeyId, after.KeyId);
+        Assert.Equal(before.Version, after.Version);
+        Assert.Equal(before.ReleaseNotes, after.ReleaseNotes);
+        Assert.Equal(before.CreatedUtc, after.CreatedUtc);
+        Assert.Equal(before.Images.Select(i => (i.Offset, i.Sha256)), after.Images.Select(i => (i.Offset, i.Sha256)));
+        var oldEntries = TestPackages.Entries(File.ReadAllBytes(jcfw));
+        var newEntries = TestPackages.Entries(File.ReadAllBytes(resigned));
+        Assert.Equal(oldEntries.Select(e => e.Key), newEntries.Select(e => e.Key));
+        foreach (var (o, n) in oldEntries.Zip(newEntries))
+        {
+            if (o.Key is FirmwarePackageReader.SignatureEntry or FirmwarePackageReader.KeyIdEntry)
+            {
+                Assert.NotEqual(o.Value, n.Value);
+            }
+            else
+            {
+                Assert.Equal(o.Value, n.Value);
+            }
+        }
+
+        // Refuses to overwrite without --force, and to write over its input.
+        Assert.Equal(2, Run("resign", jcfw, "--key", newPrivate, "--out", resigned, "--trusted", TrustedDir).Code);
+        Assert.Equal(0, Run("resign", jcfw, "--key", newPrivate, "--out", resigned, "--trusted", TrustedDir, "--force").Code);
+        Assert.Equal(1, Run("resign", jcfw, "--key", newPrivate, "--out", jcfw, "--trusted", TrustedDir, "--force").Code);
+    }
+
+    [Fact]
+    public void ResignRefusesAPackageThatDoesNotVerify()
+    {
+        KeyGen();
+        var jcfw = _dir.File("fw.jcfw");
+        Assert.Equal(0, Run("pack", "--build", FakeBuild(), "--key", PrivateKey, "--out", jcfw).Code);
+        var tampered = _dir.File("tampered.jcfw");
+        File.WriteAllBytes(tampered, TestPackages.Replace(File.ReadAllBytes(jcfw), "joycon_esp.bin", TestPackages.FakeImage(120_000, 77)));
+
+        var r = Run("resign", tampered, "--key", PrivateKey, "--out", _dir.File("out.jcfw"), "--trusted", TrustedDir);
+        Assert.Equal(2, r.Code);
+        Assert.Contains("HashMismatch", r.Err, StringComparison.Ordinal);
+        Assert.False(File.Exists(_dir.File("out.jcfw")));
+
+        var emptyTrust = _dir.File("empty");
+        Directory.CreateDirectory(emptyTrust);
+        r = Run("resign", jcfw, "--key", PrivateKey, "--out", _dir.File("out.jcfw"), "--trusted", emptyTrust);
+        Assert.Equal(2, r.Code);
+        Assert.Contains("UntrustedKey", r.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PackRefusesVersionMismatchUnlessAllowed()
     {
         KeyGen();
