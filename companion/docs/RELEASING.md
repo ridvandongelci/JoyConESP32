@@ -14,13 +14,15 @@ built `JoyConEsp.SignTool.exe`).
 The app accepts firmware signed by any public key in `companion/keys/trusted/`; every one of them
 is compiled into the app.
 
-### Development key (already set up)
+### Production key (in use since app 1.0.20)
 
-`keys/trusted/dev-bda303c6cb80ca03.pem`. Its private half is `companion/keys/dev/private.pem` on
-the machine that created it. That file is gitignored, and must stay that way. `build/pack-firmware.ps1`
-signs with it by default.
+`keys/trusted/release2026-8067354ac03eb77f.pem` is the only trusted firmware key. Its private half is
+kept outside the repo (on the release machine: `%USERPROFILE%\ESPCon-keys\firmware-release2026\private.pem`),
+and `build/pack-firmware.ps1` signs with it by default. The development key `dev-bda303c6cb80ca03`
+was trusted up to app 1.0.19 and was removed in 1.0.20. To test a package signed with another key,
+turn on developer mode in the app.
 
-### Production key (do this once, before the first public release)
+### Making a production key (how release2026 was made)
 
 1. On an offline or well-protected machine, outside the repo:
    ```powershell
@@ -59,7 +61,7 @@ stop seeing updates rather than seeing forged ones.
    ```
    This runs `idf.py build`, then `SignTool pack` with the version taken from the app image, then
    `SignTool verify`. Output: `companion/artifacts/firmware/joyconesp-1.1.0.jcfw` (gitignored).
-   Without `-Key`, the dev key is used.
+   Without `-Key`, the production key in `%USERPROFILE%\ESPCon-keys` is used.
 
    Manual equivalent:
    ```powershell

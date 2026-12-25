@@ -139,20 +139,20 @@ async function signingKey(env) {
 Add rate limiting (Cloudflare's rate-limiting rules on `/api/licence/*`) so keys can't be guessed,
 and make keys long enough (for example 16 random base32 characters after `ESPC-`).
 
-## Testing with the development key
+## Issuing licences by hand
 
-The development licence key is `keys/licence-dev/private.pem` (never committed) with its public half
-`keys/licence-trusted/licence-dev-b3f56c1919eeb676.pem`. Debug and release builds currently trust it,
-so **replace it before selling** (keys/README.md).
+The app (1.0.20 and later) trusts only the production licence key
+`keys/licence-trusted/licence-release2026-51824f2cb5320121.pem`. Its private half is kept outside the
+repo (`%USERPROFILE%\ESPCon-keys\licence-release2026\private.pem` on the release machine). The
+development licence key `b3f56c1919eeb676` was trusted up to app 1.0.19 only.
 
 ```powershell
 # the board id is on the Licence page; the demo board (--demo) is 02:4A:43:45:53:4E
-dotnet run --project tools/JoyConEsp.SignTool -- licence issue --key keys/licence-dev/private.pem `
-    --board 02:4A:43:45:53:4E --out C:\temp\           # writes C:\temp\024A4345534E.lic
-dotnet run --project tools/JoyConEsp.SignTool -- licence issue --key keys/licence-dev/private.pem `
-    --board 02:4A:43:45:53:4E --expires 2027-01-31 --out C:\temp\trial.lic
-dotnet run --project tools/JoyConEsp.SignTool -- licence verify C:\temp\024A4345534E.lic --board 02:4A:43:45:53:4E
+./build/issue-licence.ps1 -Board 02:4A:43:45:53:4E -Id ORDER-1001 -Customer "name"   # -> %USERPROFILE%\ESPCon-licences\
+./build/issue-licence.ps1 -Board 02:4A:43:45:53:4E -Expires 2027-01-31             # a time-limited licence
 ```
+
+The script runs `SignTool licence issue` and `licence verify` and records each licence in `issued.csv`.
 
 Then **Licence → Import…** in the app, or copy the file into `%AppData%\ESPCon\licences\` (or
 `<JOYCONESP_DATA_DIR>\data\licences\` for a test copy) and reconnect the board.

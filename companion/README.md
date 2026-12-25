@@ -104,7 +104,7 @@ Useful command-line switches: `--demo`, `--onboarding` (show setup again), `--sk
 
 The app bundles any `.jcfw` in `artifacts/firmware/`. Build and pack the firmware with
 `build/pack-firmware.ps1 -Build`, which needs ESP-IDF 5.5. By default packages are signed with the
-development key in `keys/dev/` (`keys/README.md`).
+production key in `%USERPROFILE%\ESPCon-keys` (`keys/README.md`).
 
 To build the installer: `build/publish.ps1 -Version 1.0.0` produces `artifacts/releases/*-Setup.exe` and the
 update packages. See [docs/RELEASING.md](docs/RELEASING.md).

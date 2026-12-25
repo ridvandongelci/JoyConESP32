@@ -91,10 +91,10 @@ settings file is corrupt, it is renamed `settings.corrupt-<timestamp>.json` and 
   entry is used. The app also checks each package's own signature after downloading it.
 - **App:** Velopack, from GitHub Releases (`docs/RELEASING.md`). Updates are downloaded in the
   background and applied on restart.
-- **Development key:** every `.pem` in `keys/trusted/` is embedded in every build, including the
-  development key `dev-bda303c6cb80ca03`. Its private half is on the developer's machine. Before the first
-  public release, delete it from `keys/trusted/` and add the production public key (`keys/README.md`).
-  Developer mode can install packages signed with an untrusted key; their hashes are still checked.
+- **Signing keys:** every `.pem` in `keys/trusted/` is embedded in every build. Since 1.0.20 that is only
+  the production key `release2026-8067354ac03eb77f`; its private half is kept outside the repo
+  (`keys/README.md`). Developer mode can install packages signed with an untrusted key; their hashes are
+  still checked.
 
 ## Testing
 

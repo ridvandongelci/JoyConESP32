@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     1. With -Build: loads the ESP-IDF PowerShell profile and runs 'idf.py build' in the repo root.
-    2. Runs 'SignTool pack' on the ESP-IDF build folder, signing with the development key by default.
+    2. Runs 'SignTool pack' on the ESP-IDF build folder, signing with the production key by default.
     3. Runs 'SignTool verify' on the result against companion/keys/trusted.
 
     The package version comes from the app image (PROJECT_VER), unless -Version is given.
@@ -12,7 +12,7 @@
 
 .EXAMPLE
     ./companion/build/pack-firmware.ps1
-    Packs the existing build/ folder with the dev key into companion/artifacts/firmware/.
+    Packs the existing build/ folder with the production key into companion/artifacts/firmware/.
 
 .EXAMPLE
     ./companion/build/pack-firmware.ps1 -Build -Notes release-notes.md
@@ -31,7 +31,8 @@ param(
     # ESP-IDF build folder. Default: <repo>\build.
     [string] $BuildDir,
 
-    # Private signing key (PKCS#8 PEM). Default: companion\keys\dev\private.pem.
+    # Private signing key (PKCS#8 PEM). Default: the production key,
+    # %USERPROFILE%\ESPCon-keys\firmware-release2026\private.pem. The app trusts only keys in companion\keys\trusted.
     [string] $Key,
 
     # Output folder. Default: companion\artifacts\firmware.
@@ -63,7 +64,7 @@ Set-StrictMode -Version Latest
 $companion = Split-Path -Parent $PSScriptRoot
 $repo = Split-Path -Parent $companion
 if (-not $BuildDir) { $BuildDir = Join-Path $repo 'build' }
-if (-not $Key) { $Key = Join-Path $companion 'keys\dev\private.pem' }
+if (-not $Key) { $Key = Join-Path $env:USERPROFILE 'ESPCon-keys\firmware-release2026\private.pem' }
 if (-not $OutDir) { $OutDir = Join-Path $companion 'artifacts\firmware' }
 
 # dotnet may be installed per user without being on PATH.
@@ -98,7 +99,7 @@ if (-not (Test-Path (Join-Path $BuildDir 'flasher_args.json'))) {
     throw "No ESP-IDF build in $BuildDir. Run with -Build, or build the firmware first."
 }
 if (-not (Test-Path $Key)) {
-    throw "Signing key not found: $Key. Create a dev key with: SignTool keygen --out companion\keys\dev --name dev"
+    throw "Signing key not found: $Key. Pass -Key with the production firmware key (keys/README.md)."
 }
 
 $signToolProject = Join-Path $companion 'tools\JoyConEsp.SignTool\JoyConEsp.SignTool.csproj'

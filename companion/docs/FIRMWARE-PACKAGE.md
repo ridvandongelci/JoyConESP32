@@ -16,7 +16,7 @@ Who implements what:
 - **Private keys:** PKCS#8 PEM (`-----BEGIN PRIVATE KEY-----`). **Never commit a private key.** `companion/keys/` is gitignored except for `companion/keys/trusted/*.pem`.
 - **Key id:** the first 8 bytes of SHA-256 over the DER-encoded SPKI, as 16 lowercase hex digits.
 - **Trusted keys in the app:** every `companion/keys/trusted/*.pem` is embedded as a resource. The app accepts a signature from any of them, which lets you rotate keys: ship the new key in one app release, then start signing with it in the next.
-- **Development key:** `keys/trusted/dev-<keyid>.pem` is a development key. Its private half exists only on the developer's machine (`companion/keys/dev/private.pem`, created by `SignTool keygen`). **Before shipping to real users, create a production key, put its public half in `keys/trusted/`, and remove the dev public key.** `docs/RELEASING.md` walks through this.
+- **Production key:** `keys/trusted/release2026-8067354ac03eb77f.pem` is the only trusted key (since app 1.0.20; the development key was removed). Its private half is kept outside the repo. `docs/RELEASING.md` covers signing and key rotation.
 
 ## Package format: `.jcfw`
 

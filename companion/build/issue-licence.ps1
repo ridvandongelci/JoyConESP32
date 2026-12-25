@@ -21,10 +21,6 @@
 .EXAMPLE
     ./companion/build/issue-licence.ps1 -Board 246F28ABCDEF,246F28ABCD00 -Id ORDER-1002 -Expires 2027-12-31
     Two boards for one order: licence ids ORDER-1002-1 and ORDER-1002-2.
-
-.EXAMPLE
-    ./companion/build/issue-licence.ps1 -Board 02:4A:43:45:53:4E -Dev
-    A test licence signed with the development licence key (only dev builds accept it).
 #>
 [CmdletBinding()]
 param(
@@ -44,10 +40,7 @@ param(
     # Licence private key. Default: the production licence key in %USERPROFILE%\ESPCon-keys.
     [string] $Key,
 
-    # Sign with the development licence key (companion\keys\licence-dev) for testing.
-    [switch] $Dev,
-
-    # Output folder. Default: %USERPROFILE%\ESPCon-licences (\dev with -Dev).
+    # Output folder. Default: %USERPROFILE%\ESPCon-licences.
     [string] $OutDir,
 
     # Overwrite an existing licence file for the same board.
@@ -62,16 +55,10 @@ Set-StrictMode -Version Latest
 
 $companion = Split-Path -Parent $PSScriptRoot
 
-if (-not $Key) {
-    $Key = if ($Dev) { Join-Path $companion 'keys\licence-dev\private.pem' }
-           else { Join-Path $env:USERPROFILE 'ESPCon-keys\licence-release2026\private.pem' }
-}
-if (-not $OutDir) {
-    $OutDir = Join-Path $env:USERPROFILE 'ESPCon-licences'
-    if ($Dev) { $OutDir = Join-Path $OutDir 'dev' }
-}
+if (-not $Key) { $Key = Join-Path $env:USERPROFILE 'ESPCon-keys\licence-release2026\private.pem' }
+if (-not $OutDir) { $OutDir = Join-Path $env:USERPROFILE 'ESPCon-licences' }
 if (-not (Test-Path $Key)) {
-    throw "Licence private key not found: $Key (pass -Key, or -Dev for the development key)."
+    throw "Licence private key not found: $Key (pass -Key)."
 }
 
 if (-not $Board -or $Board.Count -eq 0) {
@@ -171,7 +158,6 @@ if ($issued.Count -gt 0) {
     Write-Host "==> Issued $($issued.Count) licence(s) into $OutDir" -ForegroundColor Green
     $issued | ForEach-Object { Write-Host "    $($_.File)" }
     Write-Host "    Record: $log"
-    if ($Dev) { Write-Host '    Signed with the DEVELOPMENT key: only builds that still trust the dev licence key accept these.' -ForegroundColor Yellow }
     Write-Host '    Send the .lic file to the customer; they install it with "Import file" on the Licence page.'
 }
 if ($Open) { Invoke-Item $OutDir }
